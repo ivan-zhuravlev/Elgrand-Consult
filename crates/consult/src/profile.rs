@@ -1,7 +1,63 @@
 //! What we know about a particular ECU. Only the Elgrand E50 exists so far; unknown part numbers
 //! get it too, with nothing marked confirmed beyond what the E50 sessions showed.
 
+use serde::Serialize;
+
 use crate::params::{self, Decode, Param};
+
+/// The E50 service manual all page numbers refer to.
+pub const E50_MANUAL: &str =
+    "Nissan Elgrand E50 1997–2002 (VG33E, VQ35DE, QD32ETi, ZD30DDTi), «Автонавигатор», Новосибирск, 2014";
+
+/// Engine state a reference value applies to. The UI recognises it from live data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum EngineState {
+    /// Ignition on, engine stopped.
+    KeyOn,
+    /// Idle, throttle closed.
+    Idle,
+    /// About 2000 rpm.
+    Rpm2000,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Expect {
+    /// A tolerance the UI can judge.
+    Range { min: f64, max: f64 },
+    /// "Approximately": shown for comparison, not judged.
+    About { value: f64 },
+    /// The value must swing below `low_max` and above `high_min` (O2 sensors), judged over 10 s.
+    Switching { low_max: f64, high_min: f64 },
+}
+
+/// A reference value from the service manual.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reference {
+    pub param: &'static str,
+    pub state: EngineState,
+    /// Only after warm-up (coolant ≥ 80 °C).
+    pub warm: bool,
+    pub expect: Expect,
+    /// Unit of the expected value when it differs from the param's own (raw ignition timing).
+    pub unit: Option<&'static str>,
+    /// Extra condition, as a text id for the UI.
+    pub note: Option<&'static str>,
+    /// Page in [`E50_MANUAL`].
+    pub page: u16,
+}
+
+/// How far a param's decoding has been checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Evidence {
+    /// Against a measurement on the car.
+    Car,
+    /// Recorded values agree with the service manual's reference values.
+    Manual,
+}
 
 #[derive(Debug, Clone)]
 pub struct Profile {
@@ -14,6 +70,9 @@ pub struct Profile {
     pub fast: &'static [&'static str],
     /// Params whose decoding has been checked against a real measurement.
     pub confirmed: &'static [&'static str],
+    /// Params whose recorded values agree with the service manual.
+    pub manual_consistent: &'static [&'static str],
+    pub references: Vec<Reference>,
     /// Known bit meanings: (param id, bit, meaning id). Others are shown as "bit n".
     pub bits: &'static [(&'static str, u8, &'static str)],
 }
@@ -25,6 +84,20 @@ impl Profile {
 
     pub fn is_confirmed(&self, id: &str) -> bool {
         self.confirmed.contains(&id)
+    }
+
+    pub fn evidence(&self, id: &str) -> Option<Evidence> {
+        if self.confirmed.contains(&id) {
+            Some(Evidence::Car)
+        } else if self.manual_consistent.contains(&id) {
+            Some(Evidence::Manual)
+        } else {
+            None
+        }
+    }
+
+    pub fn references_for<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Reference> + 'a {
+        self.references.iter().filter(move |r| r.param == id)
     }
 }
 
@@ -52,6 +125,10 @@ pub fn elgrand_e50() -> Profile {
             "timing", "aac", "alpha_b1", "alpha_b2", "bits_13",
         ],
         confirmed: &["tps"],
+        // docs/e50-reference.md: idle 760 rpm within 750 ± 50; MAF 0.29 V key-on and 1.36 V idle
+        // against ≈0.3 / ≈1.3 V; bank 1 O2 swings 0.06–0.81 V as the manual describes.
+        manual_consistent: &["rpm", "maf_b1", "o2_b1"],
+        references: e50_references(),
         bits: &[
             ("bits_13", 0, "closed_throttle"),
             ("bits_13", 2, "park_neutral?"),
@@ -59,6 +136,65 @@ pub fn elgrand_e50() -> Profile {
             ("bits_21", 6, "bank2_lean?"),
         ],
     }
+}
+
+fn e50_references() -> Vec<Reference> {
+    use EngineState::{Idle, KeyOn, Rpm2000};
+    let r = |param, state, warm, expect, page| Reference {
+        param,
+        state,
+        warm,
+        expect,
+        unit: None,
+        note: None,
+        page,
+    };
+    let o2 = Expect::Switching {
+        low_max: 0.3,
+        high_min: 0.5,
+    };
+    vec![
+        // p. 138: standard idle after warm-up, selector in N or P.
+        Reference {
+            note: Some("selector_np"),
+            ..r(
+                "rpm",
+                Idle,
+                true,
+                Expect::Range {
+                    min: 700.0,
+                    max: 800.0,
+                },
+                138,
+            )
+        },
+        // p. 138: base timing 15 ± 1° BTDC at 700 rpm, measured with the throttle sensor unplugged
+        // (feedback off). Live timing is raw, so this is shown, not judged.
+        Reference {
+            unit: Some("°BTDC"),
+            note: Some("base_timing"),
+            ..r("timing", Idle, true, Expect::About { value: 15.0 }, 138)
+        },
+        // p. 142, terminal 27.
+        r("maf_b1", KeyOn, false, Expect::About { value: 0.3 }, 142),
+        r("maf_b1", Idle, false, Expect::About { value: 1.3 }, 142),
+        r("maf_b1", Rpm2000, false, Expect::About { value: 1.8 }, 142),
+        // p. 142, terminal 38.
+        Reference {
+            note: Some("pedal_released"),
+            ..r("tps", KeyOn, false, Expect::About { value: 0.5 }, 142)
+        },
+        Reference {
+            note: Some("pedal_floored"),
+            ..r("tps", KeyOn, false, Expect::About { value: 4.4 }, 142)
+        },
+        r("tps", Rpm2000, false, Expect::About { value: 0.65 }, 142),
+        // p. 142, terminals 55 (left) and 29 (right): 0–0.3 V ↔ 0.5–1 V at idle and 2000 rpm.
+        r("o2_b1", Idle, true, o2, 142),
+        r("o2_b1", Rpm2000, true, o2, 142),
+        r("o2_b2", Idle, true, o2, 142),
+        r("o2_b2", Rpm2000, true, o2, 142),
+    ]
 }
 
 /// The profile for a part number such as `23710-VE460`.
@@ -87,6 +223,18 @@ mod tests {
             Some((Decode::Raw, "raw"))
         );
         assert_eq!(p.param("timing").map(|t| t.value(&[55])), Some(55.0));
+    }
+
+    #[test]
+    fn references_name_existing_params() {
+        let p = elgrand_e50();
+        for r in &p.references {
+            assert!(p.param(r.param).is_some(), "{}", r.param);
+            assert!(r.page >= 131 && r.page <= 144, "{}", r.param);
+        }
+        assert_eq!(p.evidence("tps"), Some(Evidence::Car));
+        assert_eq!(p.evidence("maf_b1"), Some(Evidence::Manual));
+        assert_eq!(p.evidence("o2_b2"), None);
     }
 
     #[test]

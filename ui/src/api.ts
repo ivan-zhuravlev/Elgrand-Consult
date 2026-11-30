@@ -14,12 +14,32 @@ export interface PortInfo {
   ftdi: boolean;
 }
 
+export type EngineState = "keyOn" | "idle" | "rpm2000";
+
+export type Expect =
+  | { kind: "range"; min: number; max: number }
+  | { kind: "about"; value: number }
+  | { kind: "switching"; lowMax: number; highMin: number };
+
+/// A reference value from the E50 service manual.
+export interface Reference {
+  param: string;
+  state: EngineState;
+  warm: boolean;
+  expect: Expect;
+  unit: string | null;
+  note: string | null;
+  page: number;
+}
+
 export interface ParamInfo {
   id: string;
   unit: string;
-  confirmed: boolean;
+  /// "car": checked against a measurement; "manual": recorded values agree with the manual.
+  evidence: "car" | "manual" | null;
   fast: boolean;
   bits: { bit: number; meaning: string }[];
+  refs: Reference[];
 }
 
 export interface ConnectOptions {
@@ -37,6 +57,7 @@ export interface ConnectInfo {
   partHex: string | null;
   vehicle: string;
   engine: string;
+  manual: string;
   params: ParamInfo[];
   missing: string[];
   fromCache: boolean;

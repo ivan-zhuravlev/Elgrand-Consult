@@ -17,7 +17,8 @@ live data, session recording. Read-only.
 | Russian / English UI | done |
 | Session recording (`.ecrec`), marks, playback with charts, CSV export | done |
 | Remembered registers per ECU (fast connect), exchange log for debugging | done |
-| E50 reference values from the service manual | next |
+| E50 reference values from the service manual: idle, timing, MAF, TPS, O2, fault codes | done |
+| Guided checks for the next car visit (timing light, multimeter, O2 sides) | next |
 
 ## Download
 
@@ -44,6 +45,7 @@ cargo test             # protocol crate
 
 - [`docs/protocol.md`](docs/protocol.md) — the protocol, our rules on top of it, the E50 register
   table and open questions.
+- [`docs/e50-reference.md`](docs/e50-reference.md) — E50 reference values from the service manual and how our data compares.
 - [`docs/recording-format.md`](docs/recording-format.md) — recordings: where they are, names, format.
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — rules and checks.
 

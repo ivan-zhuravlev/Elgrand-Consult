@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use chrono::Local;
 use consult::ecu::MAX_REGISTERS;
-use consult::profile::{for_part_number, Profile};
+use consult::profile::{for_part_number, Evidence, Profile, Reference};
 use consult::session_file::{self, CodeRec, Header, ParamDef, Writer};
 use consult::trace::TraceLink;
 use consult::{live, Ecu, Link, Pace, Param, Plan};
@@ -142,9 +142,10 @@ pub struct BitInfo {
 pub struct ParamInfo {
     id: String,
     unit: &'static str,
-    confirmed: bool,
+    evidence: Option<Evidence>,
     fast: bool,
     bits: Vec<BitInfo>,
+    refs: Vec<Reference>,
 }
 
 #[derive(Serialize)]
@@ -158,6 +159,7 @@ pub struct ConnectInfo {
     part_hex: Option<String>,
     vehicle: &'static str,
     engine: &'static str,
+    manual: &'static str,
     params: Vec<ParamInfo>,
     missing: Vec<String>,
     /// Registers came from the cache for this part number (no full check).
@@ -340,12 +342,14 @@ pub async fn connect(
         part_number: part_number.clone(),
         vehicle: profile.vehicle,
         engine: profile.engine,
+        manual: consult::profile::E50_MANUAL,
         params: params
             .iter()
             .map(|p| ParamInfo {
                 id: p.id.clone(),
                 unit: p.unit,
-                confirmed: profile.is_confirmed(&p.id),
+                evidence: profile.evidence(&p.id),
+                refs: profile.references_for(&p.id).copied().collect(),
                 fast: profile.fast.contains(&p.id.as_str()),
                 bits: profile
                     .bits

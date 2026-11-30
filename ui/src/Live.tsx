@@ -1,8 +1,9 @@
 import { useState } from "react";
 
-import type { ParamInfo } from "./api";
+import type { ParamInfo, Reference } from "./api";
 import { bitsOf, clock, formatValue } from "./format";
 import { paramName, type Dict } from "./i18n";
+import { verdict } from "./norms";
 
 export interface Series {
   t: number[];
@@ -57,14 +58,55 @@ function Sparkline({ series, now }: { series: Series | undefined; now: number })
 }
 
 function Badge({ t, p }: { t: Dict; p: ParamInfo }) {
-  return p.confirmed ? (
-    <span className="badge ok" title={`${t.confirmed}: ${t.confirmedHint}`}>
-      ✓
-    </span>
-  ) : (
+  if (p.evidence === "car")
+    return (
+      <span className="badge ok" title={`${t.confirmed}: ${t.confirmedHint}`}>
+        ✓
+      </span>
+    );
+  if (p.evidence === "manual")
+    return (
+      <span className="badge manual" title={`${t.manualOk}: ${t.manualOkHint}`}>
+        ✓
+      </span>
+    );
+  return (
     <span className="badge" title={`${t.unconfirmed}: ${t.unconfirmedHint}`}>
       ?
     </span>
+  );
+}
+
+function refText(t: Dict, r: Reference, paramUnit: string): string {
+  const unit = t.units[r.unit ?? paramUnit] ?? r.unit ?? paramUnit;
+  const n = (x: number) => t.num(x);
+  switch (r.expect.kind) {
+    case "range":
+      return `${n(r.expect.min)}–${n(r.expect.max)} ${unit}`;
+    case "about":
+      return `≈${n(r.expect.value)} ${unit}`;
+    case "switching":
+      return t.switching(n(r.expect.lowMax), n(r.expect.highMin), unit);
+  }
+}
+
+function Norms({ t, p, ctx }: { t: Dict; p: ParamInfo; ctx: NormCtx }) {
+  if (p.refs.length === 0) return null;
+  return (
+    <ul className="norms">
+      {p.refs.map((r, i) => {
+        const v = verdict(r, ctx.latest, ctx.history, ctx.now);
+        const cond = [t.states[r.state], r.warm ? t.warm : null, r.note ? t.notes[r.note] : null].filter(Boolean).join(", ");
+        return (
+          <li key={i} className={`norm ${v}`} title={`${t.manualSource} ${t.page(r.page)}`}>
+            <span className="norm-text">
+              {cond}: <b>{refText(t, r, p.unit)}</b> <small>{t.page(r.page)}</small>
+            </span>
+            {v !== "info" && v !== "otherState" && <em>{t.verdicts[v]}</em>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -98,7 +140,13 @@ function Bits({ t, p, value }: { t: Dict; p: ParamInfo; value: number | undefine
   );
 }
 
-function Tile({ t, p, value, series, now }: { t: Dict; p: ParamInfo; value?: number; series?: Series; now: number }) {
+interface NormCtx {
+  latest: Record<string, number>;
+  history: Map<string, Series>;
+  now: number;
+}
+
+function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?: number; series?: Series; now: number; ctx: NormCtx }) {
   const isBits = p.unit === "bits";
   const unit = t.units[p.unit] ?? p.unit;
   return (
@@ -115,6 +163,7 @@ function Tile({ t, p, value, series, now }: { t: Dict; p: ParamInfo; value?: num
             <span className="num">{formatValue(p.id, value)}</span>
             {p.unit === "raw" ? <span className="unit raw">{t.raw}</span> : <span className="unit">{unit}</span>}
           </div>
+          <Norms t={t} p={p} ctx={ctx} />
           <Sparkline series={series} now={now} />
         </>
       )}
@@ -171,10 +220,13 @@ export function Live(props: Props) {
         </div>
         <div className="legend">
           <span>
-            <span className="badge ok">✓</span> {t.confirmed}
+            <span className="badge ok">✓</span> {t.legend.car}
           </span>
           <span>
-            <span className="badge">?</span> {t.unconfirmed}
+            <span className="badge manual">✓</span> {t.legend.manual}
+          </span>
+          <span>
+            <span className="badge">?</span> {t.legend.none}
           </span>
         </div>
       </div>
@@ -203,7 +255,7 @@ export function Live(props: Props) {
 
       <div className="tiles">
         {fast.map((p) => (
-          <Tile key={p.id} t={t} p={p} value={latest[p.id]} series={history.get(p.id)} now={now} />
+          <Tile key={p.id} t={t} p={p} value={latest[p.id]} series={history.get(p.id)} now={now} ctx={{ latest, history, now }} />
         ))}
       </div>
 

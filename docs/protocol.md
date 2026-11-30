@@ -10,6 +10,8 @@ Sources:
   (public; the same table is reproduced on the RealDash forum, thread 921).
 - **[E50]** Our own sessions on Nissan Elgrand E50 1999, VG33E, ECU 23710-VE460, 2026-11-30
   (`fixtures/e50/`).
+- **[MAN]** Nissan Elgrand E50 1997–2002 service manual, «Автонавигатор», 2014; reference values and
+  the comparison with our data are in `docs/e50-reference.md`.
 
 ## 1. Physical link
 
@@ -76,20 +78,20 @@ yet. The ECU can answer `FE` for registers it does not have.
 
 | Reg | Name | Conversion [PLMS] | E50 |
 |---|---|---|---|
-| 00,01 | Engine speed (CAS position) | (MSB·256+LSB) × 12.5 rpm | 760 rpm warm idle, 0 key-on: plausible |
+| 00,01 | Engine speed (CAS position) | (MSB·256+LSB) × 12.5 rpm | 760 rpm idle: within [MAN] 750 ± 50 |
 | 02,03 | Engine speed (CAS reference) | (MSB·256+LSB) × 8 rpm | — |
-| 04,05 | MAF voltage, bank 1 | (MSB·256+LSB) × 5 mV | 1.36 V idle, 0.29 V key-on: plausible |
+| 04,05 | MAF voltage, bank 1 | (MSB·256+LSB) × 5 mV | 1.36 V idle, 0.29 V key-on: agrees with [MAN] ≈1.3 / ≈0.3 V |
 | 06,07 | MAF voltage, bank 2 | (MSB·256+LSB) × 5 mV | — |
 | 08 | Coolant temperature | x − 50 °C | 68–70 °C: plausible |
-| 09 | Front O2 voltage, bank 1 (PLMS: "LH") | x × 10 mV | switches 0.06–0.81 V at idle |
+| 09 | Front O2 voltage, bank 1 (PLMS: "LH") | x × 10 mV | switches 0.06–0.81 V at idle: agrees with [MAN] |
 | 0A | Front O2 voltage, bank 2 (PLMS: "RH") | x × 10 mV | flat 0.29–0.33 V at idle — see §8 |
 | 0B | Vehicle speed | x × 2 km/h | 0 standing |
 | 0C | Battery voltage | x × 80 mV | 13.9 V idle, 11.0–11.5 V key-on: plausible, **unconfirmed** (multimeter) |
-| 0D | Throttle position sensor | x × 20 mV | 0.46 → 3.56 V over a pedal sweep: **confirmed** |
+| 0D | Throttle position sensor | x × 20 mV | 0.46 → 3.56 V over a pedal sweep: **confirmed**; [MAN] floored ≈4.4 V — re-check |
 | 11 | Intake air temperature | x − 50 °C | — |
 | 13 | Switch bits 1 | bits | bit 0 follows a closed throttle: **confirmed**; bit 2 park/neutral: plausible |
 | 14,15 | Injection time, bank 1 | (MSB·256+LSB) / 100 ms | 3.84 ms idle |
-| 16 | Ignition timing | 110 − x ° BTDC | raw 53–59 at idle → 51–57°: **not plausible**. Shown raw until a timing-light check. |
+| 16 | Ignition timing | 110 − x ° BTDC | raw 53–59 at idle → 51–57°: **not plausible**. Shown raw until a timing-light check ([MAN]: base 15 ± 1° at 700 rpm). |
 | 17 | Idle air valve (AAC) | x / 2 % | 16.5 % idle |
 | 1A | Air/fuel alpha, bank 1 | x % | moves around 100 |
 | 1B | Air/fuel alpha, bank 2 | x % | fixed at 100 |
@@ -121,6 +123,6 @@ R-1, so lists are not rotated every frame:
 |---|---|
 | Ignition timing formula (register 16) | Timing light at warm idle; compare with the raw value. |
 | Battery formula (register 0C) | Multimeter on the battery at the same moment. |
-| Bank 2 front O2 flat at ~0.3 V | Record again at full temperature (> 80 °C) and at 2500 rpm. Which side of the engine is bank 2 is **unconfirmed**: PLMS calls 0A "RH", Nissan manuals usually put bank 2 on the left. Check against the E50 service manual before touching connectors. |
+| Bank 2 front O2 flat at ~0.3 V | Record again warm (> 80 °C) at idle and 2000 rpm; [MAN] expects 0–0.3 ↔ 0.5–1 V. The E50 manual names sensors left (terminal 55, code 33) and right (terminal 29, code 53); PLMS calls 0A "RH", so 0A is probably the right side — **unconfirmed**: unplug one sensor at idle and see which register drops. |
 | Undocumented registers 3B, 3D–40, 43–47 | Record while changing one thing at a time (A/C, lights, gear, warm-up). |
-| E50 reference values | E50 / VG33E service manual. Until then no norms are shown. |
+| E50 reference values | Done for idle speed, timing, MAF, TPS, O2 from [MAN] — `docs/e50-reference.md`. |

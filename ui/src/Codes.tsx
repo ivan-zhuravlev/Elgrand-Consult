@@ -26,8 +26,12 @@ export function Codes({ t, codes, busy, onRead }: Props) {
             <li key={c.code} className="code">
               <span className="code-disc">{c.code}</span>
               <div>
-                <div className="code-name">{t.codes[c.code] ?? t.codeUnknown}</div>
-                <div className="muted">{t.startsAgo(c.starts)}</div>
+                <div className="code-name">{t.codes[c.code]?.name ?? t.codeUnknown}</div>
+                <div className="muted">
+                  {t.startsAgo(c.starts)}
+                  {t.codes[c.code] && <> · {t.codes[c.code].lamp ? t.lampOn : t.lampOff}</>}
+                </div>
+                {t.codes[c.code] && <div className="code-when">{t.codes[c.code].when}</div>}
               </div>
             </li>
           ))}

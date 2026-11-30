@@ -1,7 +1,7 @@
 // Browser-only stand-in for the desktop backend, so the interface can be previewed without
 // Tauri. Values move around the E50 idle of 2026-11-30. The desktop app never uses this.
 
-import type { Backend, ConnectInfo, LoadedRecording, Progress, RecordingInfo, Sample } from "./api";
+import type { Backend, ConnectInfo, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
 
 const FAST = ["rpm", "maf_b1", "coolant", "o2_b1", "o2_b2", "speed", "battery", "tps", "inj_b1", "inj_b2", "timing", "aac", "alpha_b1", "alpha_b2", "bits_13"];
 const SLOW = ["learn_b1", "learn_b2", "bits_1e", "bits_1f", "bits_21", "reg_3B", "reg_3D", "reg_3E", "reg_3F", "reg_40", "reg_43", "reg_44", "reg_45", "reg_46", "reg_47"];
@@ -16,6 +16,22 @@ const BITS: Record<string, { bit: number; meaning: string }[]> = {
   bits_21: [{ bit: 6, meaning: "bank2_lean?" }],
 };
 
+const o2 = { kind: "switching" as const, lowMax: 0.3, highMin: 0.5 };
+const REFS: Reference[] = [
+  { param: "rpm", state: "idle", warm: true, expect: { kind: "range", min: 700, max: 800 }, unit: null, note: "selector_np", page: 138 },
+  { param: "timing", state: "idle", warm: true, expect: { kind: "about", value: 15 }, unit: "°BTDC", note: "base_timing", page: 138 },
+  { param: "maf_b1", state: "keyOn", warm: false, expect: { kind: "about", value: 0.3 }, unit: null, note: null, page: 142 },
+  { param: "maf_b1", state: "idle", warm: false, expect: { kind: "about", value: 1.3 }, unit: null, note: null, page: 142 },
+  { param: "maf_b1", state: "rpm2000", warm: false, expect: { kind: "about", value: 1.8 }, unit: null, note: null, page: 142 },
+  { param: "tps", state: "keyOn", warm: false, expect: { kind: "about", value: 0.5 }, unit: null, note: "pedal_released", page: 142 },
+  { param: "tps", state: "keyOn", warm: false, expect: { kind: "about", value: 4.4 }, unit: null, note: "pedal_floored", page: 142 },
+  { param: "tps", state: "rpm2000", warm: false, expect: { kind: "about", value: 0.65 }, unit: null, note: null, page: 142 },
+  { param: "o2_b1", state: "idle", warm: true, expect: o2, unit: null, note: null, page: 142 },
+  { param: "o2_b1", state: "rpm2000", warm: true, expect: o2, unit: null, note: null, page: 142 },
+  { param: "o2_b2", state: "idle", warm: true, expect: o2, unit: null, note: null, page: 142 },
+  { param: "o2_b2", state: "rpm2000", warm: true, expect: o2, unit: null, note: null, page: 142 },
+];
+
 const info: ConnectInfo = {
   source: "simulator",
   simulated: true,
@@ -24,10 +40,12 @@ const info: ConnectInfo = {
   partHex: "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 56 45 34 36 30",
   vehicle: "Nissan Elgrand E50",
   engine: "VG33E",
+  manual: "Nissan Elgrand E50 1997–2002, «Автонавигатор», 2014",
   params: [...FAST, ...SLOW].map((id) => ({
     id,
     unit: UNITS[id] ?? "raw",
-    confirmed: id === "tps",
+    evidence: id === "tps" ? ("car" as const) : ["rpm", "maf_b1", "o2_b1"].includes(id) ? ("manual" as const) : null,
+    refs: REFS.filter((r) => r.param === id),
     fast: FAST.includes(id),
     bits: BITS[id] ?? [],
   })),
@@ -43,7 +61,7 @@ function values(t: number): Record<string, number> {
   return {
     rpm: 12.5 * r((755 + 18 * s(t * 0.7) + 6 * s(t * 3.1)) / 12.5),
     maf_b1: 0.005 * r((1.36 + 0.02 * s(t)) / 0.005),
-    coolant: 68 + (t > 40 ? 1 : 0),
+    coolant: 82,
     o2_b1: r(o2 * 100) / 100,
     o2_b2: r((0.31 + 0.02 * s(t * 0.3)) * 100) / 100,
     speed: 0,

@@ -238,7 +238,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
                           <b className="num">{clock(c.t)}</b>{" "}
                           {c.codes.length === 0
                             ? t.codesNone
-                            : c.codes.map((x) => `${x.code} ${t.codes[x.code] ?? ""} (${t.startsAgo(x.starts)})`).join("; ")}
+                            : c.codes.map((x) => `${x.code} ${t.codes[x.code]?.name ?? ""} (${t.startsAgo(x.starts)})`).join("; ")}
                         </li>
                       ))}
                     </ul>
