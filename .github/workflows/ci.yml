@@ -65,5 +65,5 @@ jobs:
             echo "v$v already released"
           else
             node scripts/release-notes.mjs notes > notes.md
-            gh release create "v$v" "out/Elgrand Consult $v.exe" --title "Elgrand Consult $v" --notes-file notes.md --target "$GITHUB_SHA"
+            gh release create "v$v" "out/Elgrand Consult $v.exe#Elgrand Consult $v.exe" --title "Elgrand Consult $v" --notes-file notes.md --target "$GITHUB_SHA"
           fi
