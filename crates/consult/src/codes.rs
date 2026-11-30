@@ -13,12 +13,10 @@ pub const NO_MALFUNCTION: u8 = 0x55;
 impl FaultCode {
     /// Pairs of (code, starts); "no malfunction" and a dangling odd byte are left out.
     pub fn from_frame(frame: &[u8]) -> Vec<FaultCode> {
-        frame
-            .chunks_exact(2)
-            .map(|p| FaultCode {
-                code: p[0],
-                starts: p[1],
-            })
+        let (pairs, _) = frame.as_chunks::<2>();
+        pairs
+            .iter()
+            .map(|&[code, starts]| FaultCode { code, starts })
             .filter(|c| c.code != NO_MALFUNCTION)
             .collect()
     }
