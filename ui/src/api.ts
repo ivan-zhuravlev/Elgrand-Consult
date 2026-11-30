@@ -139,6 +139,19 @@ export interface CheckRecord {
   data: Record<string, unknown>;
 }
 
+/// A segment the user marked by hand for the automatic analysis.
+export interface ManualSegment {
+  state: "keyOn" | "idle" | "rpm2000";
+  t0: number;
+  t1: number;
+}
+
+/// `<recording>.meta.json`.
+export interface RecordingMeta {
+  note?: string;
+  segments?: ManualSegment[];
+}
+
 export interface Backend {
   listPorts(): Promise<PortInfo[]>;
   connect(source: string, opts: ConnectOptions): Promise<ConnectInfo>;
@@ -153,6 +166,9 @@ export interface Backend {
   exportCsv(file: string): Promise<string>;
   openFolder(which: "recordings" | "traces"): Promise<void>;
   saveCheck(check: string, summary: string, data: unknown): Promise<void>;
+  getMeta(file: string): Promise<RecordingMeta>;
+  setMeta(file: string, meta: RecordingMeta): Promise<void>;
+  openRelease(url: string): Promise<void>;
   listChecks(): Promise<CheckRecord[]>;
   onSample(cb: (s: Sample) => void): Promise<UnlistenFn>;
   onProgress(cb: (p: Progress) => void): Promise<UnlistenFn>;
@@ -173,6 +189,9 @@ const tauriBackend: Backend = {
   exportCsv: (file) => invoke("export_csv", { file }),
   openFolder: (which) => invoke("open_folder", { which }),
   saveCheck: (check, summary, data) => invoke("save_check", { check, summary, data }),
+  getMeta: (file) => invoke("get_meta", { file }),
+  setMeta: (file, meta) => invoke("set_meta", { file, meta }),
+  openRelease: (url) => invoke("open_release", { url }),
   listChecks: () => invoke("list_checks"),
   onSample: (cb) => listen<Sample>("sample", (e) => cb(e.payload)),
   onProgress: (cb) => listen<Progress>("progress", (e) => cb(e.payload)),

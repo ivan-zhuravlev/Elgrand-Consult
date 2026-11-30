@@ -20,6 +20,8 @@ import { Checks } from "./Checks";
 import { Recordings } from "./Recordings";
 import { Reference } from "./Reference";
 import { Report } from "./Report";
+import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
+import { checkForUpdate, setUpdatesEnabled, skipVersion, type Update } from "./updates";
 
 const HISTORY_MS = 60_000;
 
@@ -40,6 +42,12 @@ export function App() {
   const [selectedRecording, setSelectedRecording] = useState<string | null>(null);
   const [simRecording, setSimRecording] = useState<string | null>(null);
   const [, setTick] = useState(0);
+  const [update, setUpdate] = useState<Update | null>(null);
+  const timingCal = useTimingCal();
+
+  useEffect(() => {
+    void checkForUpdate(__APP_VERSION__).then(setUpdate);
+  }, []);
 
   const latest = useRef<Record<string, number>>({});
   const history = useRef(new Map<string, Series>());
@@ -172,6 +180,10 @@ export function App() {
     await connect(SIMULATOR, { unit: "engine", simRecording: file, fullCheck: false, trace: false });
   };
 
+  // The timing formula applies only where the unit shows timing raw (E50).
+  const fit = conn?.params.some((p) => p.id === "timing" && p.unit === "raw") ? activeFit(timingCal) : null;
+  const [liveLatest, liveHistory] = calibrateLive(latest.current, history.current, fit);
+
   const nowMs = performance.now();
   frameTimes.current = frameTimes.current.filter((x) => x > nowMs - 1000);
 
@@ -213,6 +225,38 @@ export function App() {
             <code>{error.message}</code>
           </details>
           <button className="link" onClick={() => setError(null)}>
+            ✕
+          </button>
+        </div>
+      )}
+      {update && (
+        <div className="saved update no-print" role="status">
+          <span>{t.update.available(update.version)}</span>
+          <button
+            className="link"
+            onClick={() => (inTauri ? backend.openRelease(update.url).catch((e) => setError(asUiError(e))) : window.open(update.url))}
+          >
+            {t.update.open}
+          </button>
+          <button
+            className="link"
+            onClick={() => {
+              skipVersion(update.version);
+              setUpdate(null);
+            }}
+          >
+            {t.update.skip}
+          </button>
+          <button
+            className="link"
+            onClick={() => {
+              setUpdatesEnabled(false);
+              setUpdate(null);
+            }}
+          >
+            {t.update.never}
+          </button>
+          <button className="link close" onClick={() => setUpdate(null)}>
             ✕
           </button>
         </div>
@@ -287,10 +331,10 @@ export function App() {
             {tab === "live" ? (
               <Live
                 t={t}
-                params={conn.params}
+                params={calibrateParams(conn.params, fit)}
                 missing={conn.missing}
-                latest={latest.current}
-                history={history.current}
+                latest={liveLatest}
+                history={liveHistory}
                 now={now.current}
                 live={live}
                 fps={frameTimes.current.length}

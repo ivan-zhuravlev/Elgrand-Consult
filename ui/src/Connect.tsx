@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { backend, SIMULATOR, type ConnectOptions, type PortInfo, type Progress, type RecordingInfo, type Unit } from "./api";
 import type { Dict } from "./i18n";
+import { setUpdatesEnabled, updatesEnabled } from "./updates";
 
 interface Props {
   t: Dict;
@@ -18,6 +19,7 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
   const [recordings, setRecordings] = useState<RecordingInfo[]>([]);
   const [sim, setSim] = useState<string>(simRecording ?? "");
   const [trace, setTrace] = useState(false);
+  const [checkUpdates, setCheckUpdates] = useState(updatesEnabled);
   const [fullCheck, setFullCheck] = useState(false);
   const [unit, setUnit] = useState<Unit>("engine");
 
@@ -131,6 +133,17 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
               <label className="check">
                 <input type="checkbox" checked={fullCheck} onChange={(e) => setFullCheck(e.target.checked)} />
                 {t.fullCheckOpt}
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={checkUpdates}
+                  onChange={(e) => {
+                    setCheckUpdates(e.target.checked);
+                    setUpdatesEnabled(e.target.checked);
+                  }}
+                />
+                {t.update.option}
               </label>
             </details>
           </>

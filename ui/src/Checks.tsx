@@ -9,6 +9,7 @@ import { formatValue } from "./format";
 import type { Dict, Lang } from "./i18n";
 import type { Series } from "./Live";
 import { engineState, isWarm, lastWindow, o2Swings, stateHeld } from "./norms";
+import { formulaText, refreshTimingCal, setTimingCalEnabled, useTimingCal } from "./timingCal";
 
 interface BodyProps {
   ctx: Ctx;
@@ -221,14 +222,16 @@ function TpsCheck({ ctx }: BodyProps) {
   );
 }
 
-// 4. Base ignition timing with a timing light (pp. 138–139): calibration point for register 16.
+// 4. Base ignition timing with a timing light (pp. 138–139). Each saved point pairs the raw register
+// with degrees; two or more different raw values give a formula (timingCal.ts).
 function TimingCheck({ ctx, saved }: BodyProps) {
   const { lang, latest, history, now } = ctx;
   const [unplugged, setUnplugged] = useState(false);
   const [deg, setDeg] = useState("");
+  const cal = useTimingCal();
   const raw = avg(lastWindow(history.get("timing"), now, 3000).values);
   const rpm = latest.rpm;
-  const ready = isWarm(latest) && unplugged && rpm !== undefined && rpm > 0;
+  const ready = isWarm(latest) && rpm !== undefined && rpm > 0;
   const d = parseFloat(deg.replace(",", "."));
   return (
     <>
@@ -237,7 +240,7 @@ function TimingCheck({ ctx, saved }: BodyProps) {
         <Cond ok={unplugged}>
           <label className="check">
             <input type="checkbox" checked={unplugged} onChange={(e) => setUnplugged(e.target.checked)} />{" "}
-            {x("Разъём датчика дросселя отключён (обороты должны стать ≈700)", "Throttle sensor connector unplugged (rpm should drop to ≈700)")[lang]}
+            {x("Для базового УОЗ: разъём датчика дросселя отключён (обороты ≈700)", "For base timing: throttle sensor connector unplugged (rpm ≈700)")[lang]}
           </label>
         </Cond>
       </ul>
@@ -245,6 +248,12 @@ function TimingCheck({ ctx, saved }: BodyProps) {
         {x(
           "Наведите стробоскоп на метки шкива. Норма 15 ± 1° до ВМТ при 700 об/мин. Введите, что показал стробоскоп. После проверки подключите разъём; на ALL-Time 4WD загорится лампа 4WD — сотрите коды по с. 138.",
           "Aim the timing light at the pulley marks. Spec 15 ± 1° BTDC at 700 rpm. Enter what the light shows. Plug the connector back afterwards; on ALL-Time 4WD the 4WD lamp lights — clear codes as on p. 138.",
+        )[lang]}
+      </p>
+      <p className="fine">
+        {x(
+          "Для формулы нужна вторая точка с другим значением: например, ≈2000 об/мин с подключённым разъёмом и стробоскопом со шкалой опережения.",
+          "The formula needs a second point with a different value, e.g. ≈2000 rpm with the connector plugged in and a timing light with an advance dial.",
         )[lang]}
       </p>
       <div className="check-run">
@@ -257,9 +266,46 @@ function TimingCheck({ ctx, saved }: BodyProps) {
           ctx={ctx}
           onSave={async () => {
             if (!ready || Number.isNaN(d) || Number.isNaN(raw)) return;
-            await ctx.save("timing", `${x("УОЗ", "Timing")[lang]}: ${d}° ↔ ${raw.toFixed(1)} raw @ ${rpm?.toFixed(0)}`, { degrees: d, raw, rpm, coolant: latest.coolant });
+            await ctx.save("timing", `${x("УОЗ", "Timing")[lang]}: ${d}° ↔ ${raw.toFixed(1)} raw @ ${rpm?.toFixed(0)}`, {
+              degrees: d,
+              raw,
+              rpm,
+              coolant: latest.coolant,
+              tpsUnplugged: unplugged,
+            });
           }}
         />
+      </div>
+      <div className="timing-cal">
+        <b>{x("Формула УОЗ", "Timing formula")[lang]}</b>{" "}
+        {cal.fit ? (
+          <>
+            <span className="num">
+              {x("градусы", "degrees")[lang]} = {formulaText(cal.fit)}
+            </span>{" "}
+            <small>
+              ({x("точек", "points")[lang]}: {cal.fit.points.length}, {x("наибольшее отклонение", "largest deviation")[lang]} {cal.fit.maxResidual.toFixed(1)}°)
+            </small>
+            {cal.fit.maxResidual > 2 && (
+              <p className="fine unverified">
+                {x("Точки плохо ложатся на прямую — проверьте отметки или добавьте точек.", "The points do not fit a straight line well — check the readings or add points.")[lang]}
+              </p>
+            )}
+            <label className="check">
+              <input type="checkbox" checked={cal.enabled} onChange={(e) => setTimingCalEnabled(e.target.checked)} />{" "}
+              {x("Показывать УОЗ в градусах по этой формуле (живые данные, записи, отчёт)", "Show timing in degrees with this formula (live data, recordings, report)")[lang]}
+            </label>
+          </>
+        ) : cal.points.length === 1 ? (
+          <span className="fine">
+            {x("одна точка", "one point")[lang]}: {cal.points[0].degrees}° ↔ {cal.points[0].raw.toFixed(1)} raw.{" "}
+            {x("Если шкала — простой сдвиг, это было бы градусы = raw", "If the scale were a plain offset, this would be degrees = raw")[lang]}{" "}
+            {cal.points[0].degrees - cal.points[0].raw >= 0 ? "+" : "−"} {Math.abs(cal.points[0].degrees - cal.points[0].raw).toFixed(1)}
+            {x(", но это только догадка — нужна вторая точка.", ", but that is only a guess — a second point is needed.")[lang]}
+          </span>
+        ) : (
+          <span className="fine">{x("пока нет точек", "no points yet")[lang]}</span>
+        )}
       </div>
       <SavedList saved={saved.filter((s) => s.check === "timing")} lang={lang} />
     </>
@@ -429,7 +475,14 @@ const CHECKS = [
 export function Checks(props: Omit<Ctx, "save"> & { onError(e: UiError): void }) {
   const [open, setOpen] = useState<string>("idle");
   const [saved, setSaved] = useState<CheckRecord[]>([]);
-  const refresh = () => backend.listChecks().then(setSaved, () => setSaved([]));
+  const refresh = () =>
+    backend.listChecks().then(
+      (list) => {
+        setSaved(list);
+        refreshTimingCal(list);
+      },
+      () => setSaved([]),
+    );
   useEffect(() => {
     void refresh();
   }, []);

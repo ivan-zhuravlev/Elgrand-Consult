@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { asUiError, backend, inTauri, type LoadedRecording, type RecordingInfo, type UiError } from "./api";
+import { asUiError, backend, inTauri, type LoadedRecording, type RecordingInfo, type RecordingMeta, type UiError } from "./api";
 import { Analysis } from "./AnalysisPanel";
 import { Chart, type Lane } from "./Chart";
 import { clock, formatValue } from "./format";
+import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict } from "./i18n";
 
 interface Props {
@@ -31,24 +32,32 @@ function size(bytes: number) {
 }
 
 export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onError }: Props) {
+  const timingFit = activeFit(useTimingCal());
   const [list, setList] = useState<RecordingInfo[] | null>(null);
-  const [rec, setRec] = useState<LoadedRecording | null>(null);
+  const [recRaw, setRec] = useState<LoadedRecording | null>(null);
+  const rec = useMemo(() => (recRaw ? calibrateRecording(recRaw, timingFit) : null), [recRaw, timingFit]);
   const [chosen, setChosen] = useState<string[]>(DEFAULT_LANES);
   const [view, setView] = useState<[number, number]>([0, 1]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [meta, setMeta] = useState<RecordingMeta>({});
+  const [note, setNote] = useState("");
+  const [cmpMeta, setCmpMeta] = useState<RecordingMeta>({});
   const [cmpFile, setCmpFile] = useState("");
-  const [cmp, setCmp] = useState<LoadedRecording | null>(null);
+  const [cmpRaw, setCmp] = useState<LoadedRecording | null>(null);
+  const cmp = useMemo(() => (cmpRaw ? calibrateRecording(cmpRaw, timingFit) : null), [cmpRaw, timingFit]);
   const [offsetMs, setOffsetMs] = useState(0);
   const [markA, setMarkA] = useState("");
   const [markB, setMarkB] = useState("");
 
   useEffect(() => {
     setCmp(null);
+    setCmpMeta({});
     setOffsetMs(0);
     setMarkA("");
     setMarkB("");
     if (!cmpFile) return;
+    backend.getMeta(cmpFile).then(setCmpMeta, () => setCmpMeta({}));
     let alive = true;
     backend.loadRecording(cmpFile).then(
       (r) => alive && setCmp(r),
@@ -81,6 +90,21 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
   useEffect(() => {
     void refresh();
   }, []);
+
+  useEffect(() => {
+    setMeta({});
+    setNote("");
+    if (!selected) return;
+    backend.getMeta(selected).then((m) => {
+      setMeta(m);
+      setNote(m.note ?? "");
+    }, () => setMeta({}));
+  }, [selected]);
+
+  const saveMeta = (m: RecordingMeta) => {
+    setMeta(m);
+    if (selected) backend.setMeta(selected, m).catch((e) => onError(asUiError(e)));
+  };
 
   useEffect(() => {
     setRec(null);
@@ -258,7 +282,30 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
               ))}
             </div>
 
-            <Analysis t={t} rec={rec} onShow={(r) => setView([Math.max(0, r[0] - 2000), r[1] + 2000])} />
+            {timingFit && rec !== recRaw && (
+              <p className="fine">
+                {t.timingByFormula} {formulaText(timingFit)}
+              </p>
+            )}
+            <label className="field rec-note">
+              <span>{t.recNote}</span>
+              <textarea
+                rows={2}
+                value={note}
+                placeholder={t.recNotePlaceholder}
+                onChange={(e) => setNote(e.target.value)}
+                onBlur={() => note !== (meta.note ?? "") && saveMeta({ ...meta, note })}
+              />
+            </label>
+
+            <Analysis
+              t={t}
+              rec={rec}
+              onShow={(r) => setView([Math.max(0, r[0] - 2000), r[1] + 2000])}
+              manual={meta.segments ?? []}
+              view={view}
+              onManualChange={(segments) => saveMeta({ ...meta, note, segments })}
+            />
 
             <div className="compare-bar">
               <label className="field">
@@ -312,6 +359,11 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
                   <span className="cmp-legend">
                     <i className="sw a" /> A <i className="sw b" /> B
                   </span>
+                  {cmpMeta.note && (
+                    <p className="fine cmp-note">
+                      <b>B:</b> {cmpMeta.note}
+                    </p>
+                  )}
                 </>
               )}
             </div>

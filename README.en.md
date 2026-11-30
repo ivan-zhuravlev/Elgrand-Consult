@@ -20,7 +20,7 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 
 ## Download and run
 
-1. Open **[Releases](https://github.com/ivan-zhuravlev/ElgrandConsult/releases)** — the newest
+1. Open **[Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/releases)** — the newest
    version is on top.
 2. Under **Assets**, download `Elgrand.Consult.<version>.exe`. A single file, no installer.
 3. Run it. Windows may warn that the file is not signed: **More info → Run anyway** (once).
@@ -41,9 +41,9 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 | **Live data** | Engine speed, MAF, coolant, O2 sensors, throttle, injection, timing and more; charts; reference values on each tile ("OK" / "out of range") |
 | **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages |
-| **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light, battery against a multimeter, compression |
-| **Recordings** | Every drive is saved automatically; marks on the way; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
-| **Automatic analysis** | The app finds idle, 2000 rpm and driving in a recording and checks them against the specs; checks warm-up and the thermostat |
+| **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light (with a formula to convert to degrees), battery against a multimeter, compression |
+| **Recordings** | Every drive is saved automatically; marks on the way; your own note per recording; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
+| **Automatic analysis** | The app finds idle, 2000 rpm and driving in a recording and checks them against the specs; checks warm-up and the thermostat; you can mark your own segment |
 | **Report** | An A4 sheet with codes, checks, charts and notes — print or PDF for a workshop |
 | **Reference** | Service specs, self-diagnosis without a scanner (CHK–IGN jumper), all ECU terminals, codes for VG33E / QD32ETi / ABS |
 | **Languages** | Русский, English, 日本語 |
@@ -59,6 +59,16 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 - `Проверки.jsonl` — check results;
 - `Журналы обмена\` — exchange logs, if enabled under Advanced.
 
+## Safety
+
+- The program only reads from the ECU; it has no commands that clear codes or write anything.
+- Its only internet access is a check for a newer version on GitHub (can be turned off). Nothing about
+  you or the car is sent, and nothing is downloaded automatically.
+- All recordings stay on your computer.
+- Download only from [Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/releases); how to
+  check the file is in [SECURITY.md](SECURITY.md).
+- Connect while parked; on the move, let a passenger watch the laptop.
+
 ## If something does not work
 
 | You see | Do this |
@@ -68,7 +78,7 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 | "Communication glitch" or "answer corrupted" | Reconnect. If it repeats — enable the exchange log under Advanced and send the file |
 | Windows blocks the app | More info → Run anyway |
 
-Bugs and wishes: [Issues](https://github.com/ivan-zhuravlev/ElgrandConsult/issues).
+Bugs and wishes: [Issues](https://github.com/ivan-zhuravlev/Elgrand-Consult/issues).
 
 ## Where the data comes from
 

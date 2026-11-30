@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import { analyze } from "./recordingAnalysis";
-import type { LoadedRecording } from "./api";
+import type { LoadedRecording, ManualSegment } from "./api";
 import { clock } from "./format";
 import type { Dict } from "./i18n";
 
@@ -10,10 +10,14 @@ interface Props {
   rec: LoadedRecording;
   /// Clicking a finding zooms the chart to its part of the recording.
   onShow?(range: [number, number]): void;
+  manual?: ManualSegment[];
+  /// When given, the visible chart window can be added as a hand-picked segment.
+  view?: [number, number];
+  onManualChange?(segments: ManualSegment[]): void;
 }
 
-export function Analysis({ t, rec, onShow }: Props) {
-  const a = useMemo(() => analyze(rec), [rec]);
+export function Analysis({ t, rec, onShow, manual = [], view, onManualChange }: Props) {
+  const a = useMemo(() => analyze(rec, manual), [rec, manual]);
   const span = Math.max(rec.durationMs, 1);
   const heuristic = a.findings.some((f) => f.key === "warmPlateau");
   return (
@@ -55,12 +59,33 @@ export function Analysis({ t, rec, onShow }: Props) {
                 </button>
               ) : null}{" "}
               {(t.auto.findings[f.key] ?? (() => f.key))(...f.args)}
+              {f.manual && <small className="manual-tag"> · {t.auto.manualTag}</small>}
               {f.page && <small> · {t.page(f.page)}</small>}
             </span>
           </li>
         ))}
       </ul>
       {heuristic && <p className="fine unverified">{t.auto.heuristic}</p>}
+      {view && onManualChange && (
+        <div className="manual-seg">
+          <span className="fine">
+            {t.auto.addManual} {clock(view[0])}–{clock(view[1])}:
+          </span>
+          {(["idle", "rpm2000", "keyOn"] as const).map((st) => (
+            <button key={st} className="chip" onClick={() => onManualChange([...manual, { state: st, t0: view[0], t1: view[1] }])}>
+              {t.auto.segments[st]}
+            </button>
+          ))}
+          {manual.map((m, i) => (
+            <span key={i} className="tag-soft">
+              {t.auto.segments[m.state]} {clock(m.t0)}–{clock(m.t1)}{" "}
+              <button className="link" onClick={() => onManualChange(manual.filter((_, k) => k !== i))}>
+                ✕
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

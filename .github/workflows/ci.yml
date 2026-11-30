@@ -5,8 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only by default; only the Windows build on main gets more (see below).
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   core:
@@ -27,6 +28,10 @@ jobs:
 
   app:
     runs-on: windows-latest
+    permissions:
+      contents: write # publish the release
+      id-token: write # sign the build attestation
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.97.0
@@ -48,12 +53,21 @@ jobs:
           v=$(node scripts/release-notes.mjs version)
           mkdir -p out
           cp "target/release/Elgrand Consult.exe" "out/Elgrand Consult $v.exe"
+          sha=$(sha256sum "out/Elgrand Consult $v.exe" | cut -d' ' -f1)
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "SHA-256: $sha" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: Elgrand Consult ${{ steps.exe.outputs.version }} (Windows)
           path: out/*.exe
           if-no-files-found: error
+      # Proof that this exe was built by GitHub Actions from this repository:
+      #   gh attestation verify "Elgrand Consult X.Y.Z.exe" -R ivan-zhuravlev/Elgrand-Consult
+      - uses: actions/attest-build-provenance@v2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          subject-path: out/*.exe
       - name: Publish a release for a new version
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
@@ -65,5 +79,13 @@ jobs:
             echo "v$v already released"
           else
             node scripts/release-notes.mjs notes > notes.md
+            {
+              echo
+              echo "---"
+              echo
+              echo "**SHA-256** \`Elgrand Consult $v.exe\`: \`${{ steps.exe.outputs.sha256 }}\`"
+              echo
+              echo "Как проверить файл / How to verify: [SECURITY.md](https://github.com/ivan-zhuravlev/Elgrand-Consult/blob/main/SECURITY.md)"
+            } >> notes.md
             gh release create "v$v" "out/Elgrand Consult $v.exe#Elgrand Consult $v.exe" --title "Elgrand Consult $v" --notes-file notes.md --target "$GITHUB_SHA"
           fi

@@ -2,7 +2,7 @@
 // E50 manual, and look at the warm-up. Only manual tolerances are judged; everything else is
 // reported as a value. The thermostat finding is a heuristic and says so.
 
-import type { LoadedRecording, Series } from "./api";
+import type { LoadedRecording, ManualSegment, Series } from "./api";
 import { o2Swings } from "./norms";
 
 export type SegState = "keyOn" | "idle" | "rpm2000" | "driving";
@@ -12,6 +12,8 @@ export interface Segment {
   t0: number;
   t1: number;
   warm: boolean;
+  /// Marked by the user.
+  manual?: boolean;
 }
 
 export type Level = "ok" | "bad" | "info";
@@ -23,6 +25,7 @@ export interface Finding {
   args: (string | number)[];
   page?: number;
   at?: [number, number];
+  manual?: boolean;
 }
 
 export interface Warmup {
@@ -79,7 +82,7 @@ function stateAt(rec: Record<string, Series | undefined>, t: number): SegState |
   return null;
 }
 
-export function analyze(recording: LoadedRecording): Analysis {
+export function analyze(recording: LoadedRecording, manual: ManualSegment[] = []): Analysis {
   const by: Record<string, Series | undefined> = {};
   for (const s of recording.series) if (s.t.length > 0) by[s.id] = s;
   const findings: Finding[] = [];
@@ -103,9 +106,14 @@ export function analyze(recording: LoadedRecording): Analysis {
     }
   }
   close(rpm.t[rpm.t.length - 1]);
+  for (const m of manual) {
+    const coolant = within(by.coolant, m.t0, m.t1);
+    segments.push({ ...m, warm: coolant.length > 0 && mean(coolant) >= 80, manual: true });
+  }
 
   for (const seg of segments) {
     const at: [number, number] = [seg.t0, seg.t1];
+    const before = findings.length;
     const tenths = (seg.t1 - seg.t0) / 10_000;
     if (seg.state === "idle") {
       const r = mean(within(rpm, seg.t0, seg.t1));
@@ -141,6 +149,7 @@ export function analyze(recording: LoadedRecording): Analysis {
       const tps = within(by.tps, seg.t0, seg.t1);
       if (tps.length) findings.push({ level: "info", key: "tpsKeyOn", args: [Math.min(...tps).toFixed(2), Math.max(...tps).toFixed(2)], page: 142, at });
     }
+    if (seg.manual) for (let i = before; i < findings.length; i++) findings[i].manual = true;
   }
 
   // Warm-up and thermostat (opens at 82 °C, p. 111).

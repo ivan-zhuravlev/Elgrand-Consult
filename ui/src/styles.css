@@ -1931,3 +1931,33 @@ table.pins td.num {
 .report-sheet .finding {
   font-size: 11px;
 }
+
+.rec-note {
+  margin: 12px 0 10px;
+  max-width: 760px;
+}
+
+.rec-note textarea {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  resize: vertical;
+}
+
+.manual-seg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.manual-tag {
+  color: var(--navy);
+}
+
+.cmp-note {
+  flex-basis: 100%;
+  margin: 0;
+}

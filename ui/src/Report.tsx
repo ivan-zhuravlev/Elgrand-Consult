@@ -3,10 +3,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { asUiError, backend, type CheckRecord, type ConnectInfo, type FaultCode, type LoadedRecording, type RecordingInfo, type UiError } from "./api";
+import { asUiError, backend, type CheckRecord, type ConnectInfo, type FaultCode, type LoadedRecording, type RecordingInfo, type RecordingMeta, type UiError } from "./api";
 import { Analysis } from "./AnalysisPanel";
 import { Chart, type Lane } from "./Chart";
 import { clock, formatValue } from "./format";
+import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict, type Lang } from "./i18n";
 
 interface Props {
@@ -31,14 +32,17 @@ function stats(v: number[]) {
 }
 
 export function Report({ t, lang, conn, codes, onError }: Props) {
+  const timingFit = activeFit(useTimingCal());
   const [recordings, setRecordings] = useState<RecordingInfo[]>([]);
   const [file, setFile] = useState("");
-  const [rec, setRec] = useState<LoadedRecording | null>(null);
+  const [recRaw, setRec] = useState<LoadedRecording | null>(null);
+  const rec = useMemo(() => (recRaw ? calibrateRecording(recRaw, timingFit) : null), [recRaw, timingFit]);
   const [lanes, setLanes] = useState<string[]>(DEFAULT_LANES);
   const [checks, setChecks] = useState<CheckRecord[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [notes, setNotes] = useState("");
   const [view, setView] = useState<[number, number]>([0, 1]);
+  const [meta, setMeta] = useState<RecordingMeta>({});
 
   useEffect(() => {
     backend.listRecordings().then((l) => {
@@ -53,7 +57,9 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
 
   useEffect(() => {
     setRec(null);
+    setMeta({});
     if (!file) return;
+    backend.getMeta(file).then(setMeta, () => setMeta({}));
     backend.loadRecording(file).then((r) => {
       setRec(r);
       setView([0, Math.max(r.durationMs, 2000)]);
@@ -231,7 +237,17 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
               {rec.file.replace(/\.ecrec$/, "")} · {t.duration} {clock(rec.durationMs)}
               {rec.simulated ? ` · ${t.simulatedTag}` : ""}
             </p>
-            <Analysis t={t} rec={rec} />
+            {meta.note && (
+              <p className="sheet-notes">
+                <b>{t.recNote}:</b> {meta.note}
+              </p>
+            )}
+            {timingFit && rec !== recRaw && (
+              <p className="fine">
+                {t.timingByFormula} {formulaText(timingFit)} ({t.timingPoints(timingFit.points.length)})
+              </p>
+            )}
+            <Analysis t={t} rec={rec} manual={meta.segments ?? []} />
             {chartLanes.length > 0 && (
               <Chart lanes={chartLanes} durationMs={rec.durationMs} marks={rec.marks} codeTimes={rec.codes.map((c) => c.t)} view={view} onView={setView} print />
             )}

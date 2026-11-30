@@ -197,7 +197,45 @@ pub async fn rename_recording(app: AppHandle, file: String, title: String) -> Cm
         return Err(ui_error("exists", new_name));
     }
     fs::rename(&from, &to).map_err(|e| ui_error("files", e.to_string()))?;
+    // The notes file follows its recording.
+    let (meta_from, meta_to) = (meta_path(&from), meta_path(&to));
+    if meta_from.exists() {
+        let _ = fs::rename(meta_from, meta_to);
+    }
     Ok(new_name)
+}
+
+/// `<recording>.meta.json`: the user's note and hand-picked segments for a recording.
+fn meta_path(recording: &Path) -> PathBuf {
+    recording.with_extension("meta.json")
+}
+
+/// The recording's meta as stored (JSON object), or `{}`.
+#[tauri::command]
+pub async fn get_meta(app: AppHandle, file: String) -> CmdResult<serde_json::Value> {
+    let path = meta_path(&recording_path(&app, &file)?);
+    Ok(fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| serde_json::json!({})))
+}
+
+#[tauri::command]
+pub async fn set_meta(app: AppHandle, file: String, meta: serde_json::Value) -> CmdResult<()> {
+    let path = meta_path(&recording_path(&app, &file)?);
+    let text = serde_json::to_string_pretty(&meta).map_err(|e| ui_error("files", e.to_string()))?;
+    fs::write(path, text).map_err(|e| ui_error("files", e.to_string()))
+}
+
+/// Opens a release page of this project in the browser (only github.com/ivan-zhuravlev/Elgrand-Consult).
+#[tauri::command]
+pub async fn open_release(app: AppHandle, url: String) -> CmdResult<()> {
+    if !url.starts_with("https://github.com/ivan-zhuravlev/Elgrand-Consult/") {
+        return Err(ui_error("files", "not a release page"));
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| ui_error("files", e.to_string()))
 }
 
 /// Writes `<same name>.csv` next to the recording and shows it in Explorer.

@@ -5,11 +5,11 @@ default-members = ["crates/consult"]
 resolver = "2"
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 license = "MIT"
 authors = ["Ivan Zhuravlev"]
-repository = "https://github.com/ivan-zhuravlev/ElgrandConsult"
+repository = "https://github.com/ivan-zhuravlev/Elgrand-Consult"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

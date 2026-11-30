@@ -1,0 +1,157 @@
+// Ignition timing formula from timing-light checks. The E50 timing register is shown raw because its
+// scaling is not confirmed; each saved "timing" check pairs a raw value with degrees read by a timing
+// light. With two or more different raw values a straight line `degrees = a·raw + b` is fitted, and
+// the user can switch it on. Recordings keep raw frames, so old recordings are recomputed too.
+
+import { useEffect, useState } from "react";
+
+import { backend, type CheckRecord, type LoadedRecording, type ParamInfo, type Series } from "./api";
+import type { Series as LiveSeries } from "./Live";
+
+export interface TimingPoint {
+  raw: number;
+  degrees: number;
+}
+
+export interface TimingFit {
+  a: number;
+  b: number;
+  points: TimingPoint[];
+  /// Largest |measured − formula| over the points, degrees.
+  maxResidual: number;
+}
+
+export interface TimingCal {
+  points: TimingPoint[];
+  /// Two or more different raw values.
+  fit: TimingFit | null;
+  enabled: boolean;
+}
+
+const KEY = "ec.timingFormula";
+/// Raw values closer than this count as the same point.
+const SAME_RAW = 0.5;
+
+export function timingPoints(checks: CheckRecord[]): TimingPoint[] {
+  const out: TimingPoint[] = [];
+  for (const c of checks) {
+    if (c.check !== "timing" || !c.data || typeof c.data !== "object") continue;
+    const d = c.data as Record<string, unknown>;
+    if (typeof d.raw === "number" && typeof d.degrees === "number" && Number.isFinite(d.raw) && Number.isFinite(d.degrees))
+      out.push({ raw: d.raw, degrees: d.degrees });
+  }
+  return out;
+}
+
+/// Least-squares line through the points, or null with fewer than two different raw values.
+export function fitTiming(points: TimingPoint[]): TimingFit | null {
+  if (points.length < 2) return null;
+  const raws = points.map((p) => p.raw);
+  if (Math.max(...raws) - Math.min(...raws) < SAME_RAW) return null;
+  const n = points.length;
+  const mx = raws.reduce((s, x) => s + x, 0) / n;
+  const my = points.reduce((s, p) => s + p.degrees, 0) / n;
+  let sxy = 0;
+  let sxx = 0;
+  for (const p of points) {
+    sxy += (p.raw - mx) * (p.degrees - my);
+    sxx += (p.raw - mx) ** 2;
+  }
+  const a = sxy / sxx;
+  const b = my - a * mx;
+  const maxResidual = Math.max(...points.map((p) => Math.abs(p.degrees - (a * p.raw + b))));
+  return { a, b, points, maxResidual };
+}
+
+export function formulaText(f: TimingFit): string {
+  const sign = f.b < 0 ? "−" : "+";
+  return `${f.a.toFixed(3)} · raw ${sign} ${Math.abs(f.b).toFixed(1)}`;
+}
+
+function enabledSetting(): boolean {
+  try {
+    return localStorage.getItem(KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+// One shared copy of the saved checks; the Checks tab calls refreshTimingCal() after saving.
+let checks: CheckRecord[] = [];
+let enabled = enabledSetting();
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((f) => f());
+
+export function refreshTimingCal(list?: CheckRecord[]) {
+  if (list) {
+    checks = list;
+    notify();
+    return;
+  }
+  backend.listChecks().then(
+    (l) => {
+      checks = l;
+      notify();
+    },
+    () => undefined,
+  );
+}
+
+export function setTimingCalEnabled(on: boolean) {
+  enabled = on;
+  try {
+    localStorage.setItem(KEY, on ? "on" : "off");
+  } catch {
+    // Storage unavailable: lasts until the program closes.
+  }
+  notify();
+}
+
+function current(): TimingCal {
+  const points = timingPoints(checks);
+  return { points, fit: fitTiming(points), enabled };
+}
+
+export function useTimingCal(): TimingCal {
+  const [cal, setCal] = useState(current);
+  useEffect(() => {
+    const f = () => setCal(current());
+    listeners.add(f);
+    if (checks.length === 0) refreshTimingCal();
+    return () => {
+      listeners.delete(f);
+    };
+  }, []);
+  return cal;
+}
+
+/// The formula in use, or null.
+export function activeFit(cal: TimingCal): TimingFit | null {
+  return cal.enabled ? cal.fit : null;
+}
+
+const DEG = "°BTDC";
+const map = (s: Series, f: TimingFit): Series => ({ ...s, unit: DEG, v: s.v.map((x) => f.a * x + f.b) });
+
+/// Raw timing series converted with the formula; other series and non-raw timing are untouched.
+export function calibrateRecording(rec: LoadedRecording, f: TimingFit | null): LoadedRecording {
+  if (!f || !rec.series.some((s) => s.id === "timing" && s.unit === "raw")) return rec;
+  return { ...rec, series: rec.series.map((s) => (s.id === "timing" && s.unit === "raw" ? map(s, f) : s)) };
+}
+
+export function calibrateParams(params: ParamInfo[], f: TimingFit | null): ParamInfo[] {
+  if (!f) return params;
+  return params.map((p) => (p.id === "timing" && p.unit === "raw" ? { ...p, unit: DEG } : p));
+}
+
+export function calibrateLive(
+  latest: Record<string, number>,
+  history: Map<string, LiveSeries>,
+  f: TimingFit | null,
+): [Record<string, number>, Map<string, LiveSeries>] {
+  if (!f || latest.timing === undefined) return [latest, history];
+  const h = new Map(history);
+  const s = history.get("timing");
+  if (s) h.set("timing", { ...s, v: s.v.map((x) => f.a * x + f.b) });
+  return [{ ...latest, timing: f.a * latest.timing + f.b }, h];
+}
