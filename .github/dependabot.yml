@@ -15,3 +15,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # "@1.97.0" there is the Rust version (pinned in rust-toolchain.toml), not the action's version.
+      - dependency-name: dtolnay/rust-toolchain
