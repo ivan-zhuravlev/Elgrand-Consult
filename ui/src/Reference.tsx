@@ -68,11 +68,11 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
   const vg33e: RefCode[] = [
     ...Object.entries(t.codes).map(([code, c]) => ({
       code,
-      name: { ru: c.name, en: c.name },
-      when: { ru: c.when, en: c.when },
+      name: { ru: c.name, en: c.name, ja: c.name },
+      when: { ru: c.when, en: c.when, ja: c.when },
       lamp: c.lamp ? ("on" as const) : ("off" as const),
     })),
-    { code: "55", name: { ru: t.codesNone, en: t.codesNone } },
+    { code: "55", name: { ru: t.codesNone, en: t.codesNone, ja: t.codesNone } },
   ].sort((a, b) => a.code.localeCompare(b.code));
   const pins = useMemo(() => {
     const s = q.trim().toLowerCase();

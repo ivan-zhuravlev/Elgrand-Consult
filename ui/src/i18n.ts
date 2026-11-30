@@ -1,7 +1,9 @@
 // Interface texts in Russian and English. Param ids, units, bit meanings and error kinds
 // come from the backend; everything shown to the user is translated here.
 
-export type Lang = "ru" | "en";
+import { ja } from "./i18n-ja";
+
+export type Lang = "ru" | "en" | "ja";
 
 const ru = {
   nav: { diag: "Диагностика", recordings: "Записи", report: "Отчёт", reference: "Справочник" },
@@ -420,16 +422,24 @@ function plural(n: number, one: string, few: string, many: string): string {
   return many;
 }
 
-export const dicts: Record<Lang, Dict> = { ru, en };
+export const dicts: Record<Lang, Dict> = { ru, en, ja };
+
+export const LANGS: { id: Lang; label: string }[] = [
+  { id: "ru", label: "RU" },
+  { id: "en", label: "EN" },
+  { id: "ja", label: "日本語" },
+];
 
 export function initialLang(): Lang {
   try {
     const saved = localStorage.getItem("elgrand-consult.lang");
-    if (saved === "ru" || saved === "en") return saved;
+    if (saved === "ru" || saved === "en" || saved === "ja") return saved;
   } catch {
     /* storage unavailable */
   }
-  return navigator.language.toLowerCase().startsWith("en") ? "en" : "ru";
+  const nav = navigator.language.toLowerCase();
+  if (nav.startsWith("ja")) return "ja";
+  return nav.startsWith("en") ? "en" : "ru";
 }
 
 export function saveLang(lang: Lang) {

@@ -1,9 +1,7 @@
 // Fault code tables for the reference page beyond the VG33E list in i18n.ts.
 // QD32ETi and ABS come from tables Ivan sent (2026-11-30); not yet checked against the manual pages.
 
-import type { L } from "./manual";
-
-const l = (ru: string, en: string): L => ({ ru, en });
+import { l, type L } from "./manual";
 
 export interface RefCode {
   code: string;

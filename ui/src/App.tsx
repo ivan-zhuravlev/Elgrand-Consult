@@ -14,7 +14,7 @@ import {
 import { Codes } from "./Codes";
 import { Connect } from "./Connect";
 import { hex } from "./format";
-import { dicts, initialLang, saveLang, type Lang } from "./i18n";
+import { dicts, initialLang, LANGS, saveLang, type Lang } from "./i18n";
 import { Live, type Series } from "./Live";
 import { Checks } from "./Checks";
 import { Recordings } from "./Recordings";
@@ -79,6 +79,10 @@ export function App() {
       subs.forEach((p) => void p.then((un) => un()));
     };
   }, [t]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const changeLang = (l: Lang) => {
     setLang(l);
@@ -193,9 +197,9 @@ export function App() {
         </nav>
         {!inTauri && <span className="preview-flag">{t.browserPreview}</span>}
         <div className="lang" role="group" aria-label="Language">
-          {(["ru", "en"] as const).map((l) => (
-            <button key={l} className={l === lang ? "active" : ""} onClick={() => changeLang(l)}>
-              {l.toUpperCase()}
+          {LANGS.map(({ id, label }) => (
+            <button key={id} className={id === lang ? "active" : ""} onClick={() => changeLang(id)}>
+              {label}
             </button>
           ))}
         </div>

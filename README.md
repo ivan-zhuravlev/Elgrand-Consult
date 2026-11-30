@@ -1,47 +1,83 @@
 # Elgrand Consult
 
-Диагностика по протоколу Nissan Consult I для Nissan Elgrand E50 (VG33E): номер ЭБУ, коды
-неисправностей, живые данные, запись поездок. Только чтение — программа ничего не стирает и не
-управляет исполнительными механизмами.
+**Русский** · [English](README.en.md) · [日本語](README.ja.md)
 
-Diagnostics over Nissan Consult I for the Nissan Elgrand E50 (VG33E): ECU part number, fault codes,
-live data, session recording. Read-only.
+Программа для диагностики **Nissan Elgrand E50 (1997–2002) с двигателем VG33E** через диагностический
+разъём Consult и USB-кабель. Показывает номер блока управления, коды неисправностей, живые данные с
+нормами из руководства по ремонту, записывает поездки и собирает отчёт в PDF.
 
-## Status
+Программа **только читает**: не стирает коды, ничего не включает и не меняет в машине.
 
-| Part | State |
+![Живые данные](docs/images/live-ru.png)
+
+## Что нужно
+
+- Компьютер с **Windows 10 или 11**.
+- **Кабель Consult → USB** для 14-контактного разъёма Nissan (обычно на чипе FTDI FT232R). Windows
+  сама ставит драйвер; если кабель не появляется как COM-порт — поставьте драйвер VCP с сайта FTDI.
+
+Без машины и без кабеля программу можно попробовать: кнопка **«Симулятор»** проигрывает настоящую
+запись с Elgrand E50.
+
+## Скачать и запустить
+
+1. Откройте страницу **[Releases](https://github.com/ivan-zhuravlev/ElgrandConsult/releases)** —
+   сверху самая новая версия.
+2. В разделе **Assets** скачайте `Elgrand.Consult.<версия>.exe`. Это один файл, установка не нужна.
+3. Запустите. Windows может предупредить, что файл не подписан: **«Подробнее» → «Выполнить в любом
+   случае»** (один раз).
+
+## Первое подключение
+
+1. Вставьте кабель в разъём Consult — он под приборной панелью, справа внизу — и в USB ноутбука.
+2. Включите зажигание (двигатель можно не заводить).
+3. В программе выберите COM-порт — кабель FTDI помечен «похоже на кабель Consult» — и нажмите
+   **«Подключиться»**.
+4. Программа покажет номер блока (например, 23710-VE460) и проверит, какие параметры он отдаёт.
+   Первый раз это занимает несколько секунд, потом — около секунды.
+5. **«Старт»** — живые данные и запись поездки.
+
+## Что умеет
+
+| | |
 |---|---|
-| Protocol client (Rust), simulator, tests on E50 recordings | done |
-| Desktop app (Tauri): connect, ECU part number, fault codes, live data, simulator mode | done |
-| Portable Windows EXE from CI | done |
-| Russian / English UI | done |
-| Session recording (`.ecrec`), marks, playback with charts, CSV export | done |
-| Remembered registers per ECU (fast connect), exchange log for debugging | done |
-| E50 reference values from the service manual: idle, timing, MAF, TPS, O2, fault codes | done |
-| Guided checks from the manual, fault code help, reference page (specs, CHK–IGN, ECU terminals) | done |
-| Report to print or save as PDF | done |
-| Japanese interface | next |
-| A/T fault codes, comparing two recordings, automatic recording analysis | planned |
+| **Живые данные** | Обороты, ДМРВ, температура, датчики кислорода, дроссель, впрыск, УОЗ и др.; графики; нормы из руководства прямо на плитках («в норме» / «вне нормы») |
+| **Коды неисправностей** | С описанием, условием появления и подсказкой «что проверить»: контакты блока и ожидаемые напряжения |
+| **Проверки** | Пошагово: обороты ХХ, работа датчиков кислорода, датчик дросселя, УОЗ со стробоскопом, напряжение с мультиметром, компрессия |
+| **Записи** | Каждая поездка сохраняется сама; метки по ходу; графики, экспорт в CSV, проигрывание в симуляторе |
+| **Отчёт** | Лист A4 с кодами, проверками, графиками и заметками — печать или PDF для сервиса |
+| **Справочник** | Нормы обслуживания, самодиагностика без сканера (перемычка CHK–IGN), все контакты блока, коды VG33E / QD32ETi / ABS |
+| **Языки** | Русский, English, 日本語 |
 
-## Download
+![Коды неисправностей](docs/images/codes-ru.png)
 
-[Releases](https://github.com/ivan-zhuravlev/ElgrandConsult/releases) — the newest version is on top,
-with the list of changes (also in [`CHANGELOG.md`](CHANGELOG.md)). Download `Elgrand Consult <version>.exe`
-from **Assets** and run it: a single file, no installer. Windows 10/11 already has the WebView2 runtime
-it needs. The file is not signed, so SmartScreen asks once: "More info" → "Run anyway".
+![Записи](docs/images/recordings-ru.png)
 
-## Hardware
+## Где файлы
 
-14-pin Consult socket, USB cable with an FTDI FT232R chip (shows up as a COM port).
+`Документы\Elgrand Consult\`:
+- `Записи\` — поездки (`2026-11-30 17-48 Elgrand E50.ecrec`), CSV рядом;
+- `Проверки.jsonl` — результаты проверок;
+- `Журналы обмена\` — журнал обмена с блоком, если включён в «Дополнительно».
 
-## Docs
+## Если что-то не работает
 
-- [`docs/protocol.md`](docs/protocol.md) — the protocol, our rules on top of it, the E50 register
-  table and open questions.
-- [`docs/e50-reference.md`](docs/e50-reference.md) — E50 reference values from the service manual and how our data compares.
-- [`docs/recording-format.md`](docs/recording-format.md) — recordings: where they are, names, format.
-- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — rules and checks.
+| Что видно | Что сделать |
+|---|---|
+| Нет COM-портов | Переподключите кабель, нажмите «Обновить». Если не помогло — драйвер FTDI VCP |
+| «ЭБУ не отвечает» | Зажигание включено? Разъём вставлен до щелчка? Попробуйте ещё раз |
+| «Сбой обмена» или «ответ повреждён» | Переподключитесь. Если повторяется — включите журнал обмена в «Дополнительно» и пришлите файл |
+| Windows не даёт запустить | «Подробнее» → «Выполнить в любом случае» |
 
-## License
+Ошибки и пожелания — в [Issues](https://github.com/ivan-zhuravlev/ElgrandConsult/issues).
+
+## Откуда данные
+
+Протокол Consult I — по открытым описаниям; нормы и коды — по руководству «Nissan Elgrand E50
+1997–2002» («Автонавигатор», 2014), с номерами страниц. Подробности: [протокол](docs/protocol.md),
+[нормы E50](docs/e50-reference.md), [формат записей](docs/recording-format.md),
+[список изменений](CHANGELOG.md), [для разработчиков](docs/DEVELOPMENT.md).
+
+## Лицензия
 
 MIT © 2026 Ivan Zhuravlev

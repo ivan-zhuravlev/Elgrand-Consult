@@ -1,0 +1,81 @@
+# Elgrand Consult
+
+[Русский](README.md) · **English** · [日本語](README.ja.md)
+
+Diagnostics for the **Nissan Elgrand E50 (1997–2002) with the VG33E engine** through the Consult
+diagnostic connector and a USB cable. Shows the ECU part number, fault codes, live data with reference
+values from the service manual, records drives and builds a PDF report.
+
+The app is **read-only**: it never clears codes or switches anything on the car.
+
+![Live data](docs/images/live-en.png)
+
+## What you need
+
+- A computer with **Windows 10 or 11**.
+- A **Consult → USB cable** for the 14-pin Nissan connector (usually an FTDI FT232R chip). Windows
+  installs the driver itself; if the cable does not show up as a COM port, install the FTDI VCP driver.
+
+No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording.
+
+## Download and run
+
+1. Open **[Releases](https://github.com/ivan-zhuravlev/ElgrandConsult/releases)** — the newest
+   version is on top.
+2. Under **Assets**, download `Elgrand.Consult.<version>.exe`. A single file, no installer.
+3. Run it. Windows may warn that the file is not signed: **More info → Run anyway** (once).
+
+## First connection
+
+1. Plug the cable into the Consult connector (under the instrument panel, lower right) and into USB.
+2. Switch the ignition on (the engine can stay off).
+3. Pick the COM port — the FTDI cable is marked "looks like a Consult cable" — and press **Connect**.
+4. The app shows the ECU part number (e.g. 23710-VE460) and checks which values the ECU provides.
+   The first time takes a few seconds, later about one second.
+5. **Start** — live data and recording.
+
+## What it does
+
+| | |
+|---|---|
+| **Live data** | Engine speed, MAF, coolant, O2 sensors, throttle, injection, timing and more; charts; reference values on each tile ("OK" / "out of range") |
+| **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages |
+| **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light, battery against a multimeter, compression |
+| **Recordings** | Every drive is saved automatically; marks on the way; charts, CSV export, playback in the simulator |
+| **Report** | An A4 sheet with codes, checks, charts and notes — print or PDF for a workshop |
+| **Reference** | Service specs, self-diagnosis without a scanner (CHK–IGN jumper), all ECU terminals, codes for VG33E / QD32ETi / ABS |
+| **Languages** | Русский, English, 日本語 |
+
+![Fault codes](docs/images/codes-en.png)
+
+![Recordings](docs/images/recordings-en.png)
+
+## Where the files are
+
+`Documents\Elgrand Consult\`:
+- `Записи\` — recordings (`2026-11-30 17-48 Elgrand E50.ecrec`), CSV next to them;
+- `Проверки.jsonl` — check results;
+- `Журналы обмена\` — exchange logs, if enabled under Advanced.
+
+## If something does not work
+
+| You see | Do this |
+|---|---|
+| No COM ports | Replug the cable, press Refresh. If that does not help — FTDI VCP driver |
+| "The ECU does not answer" | Ignition on? Connector fully in? Try again |
+| "Communication glitch" or "answer corrupted" | Reconnect. If it repeats — enable the exchange log under Advanced and send the file |
+| Windows blocks the app | More info → Run anyway |
+
+Bugs and wishes: [Issues](https://github.com/ivan-zhuravlev/ElgrandConsult/issues).
+
+## Where the data comes from
+
+Consult I protocol from public descriptions; reference values and codes from the "Nissan Elgrand E50
+1997–2002" service manual («Автонавигатор», 2014), with page numbers. Details:
+[protocol](docs/protocol.md), [E50 reference values](docs/e50-reference.md),
+[recording format](docs/recording-format.md), [changelog](CHANGELOG.md),
+[for developers](docs/DEVELOPMENT.md).
+
+## License
+
+MIT © 2026 Ivan Zhuravlev

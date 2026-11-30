@@ -1,12 +1,16 @@
 // Reference data from the Nissan Elgrand E50 service manual («Автонавигатор», 2014), VG33E.
 // Facts only (numbers, terminals, conditions), each with its book page. See docs/e50-reference.md.
 
+import { JA } from "./ja-data";
+
 export interface L {
   ru: string;
   en: string;
+  ja: string;
 }
 
-const l = (ru: string, en: string): L => ({ ru, en });
+/// Japanese comes from ja-data.ts, keyed by the English text; English if missing.
+export const l = (ru: string, en: string): L => ({ ru, en, ja: JA[en] ?? en });
 
 export interface Spec {
   name: L;

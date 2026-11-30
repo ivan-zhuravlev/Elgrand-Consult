@@ -25,8 +25,7 @@ interface Ctx {
   save(check: string, summary: string, data: Record<string, unknown>): Promise<void>;
 }
 
-type Txt = { ru: string; en: string };
-const x = (ru: string, en: string): Txt => ({ ru, en });
+import { l as x } from "./manual";
 
 const T = {
   startLive: x("Для проверок нужны живые данные — нажмите «Старт» на вкладке «Живые данные».", "Checks need live data — press Start on the Live data tab."),

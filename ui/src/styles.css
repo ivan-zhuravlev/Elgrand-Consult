@@ -12,7 +12,7 @@
   --red: #ae211d;
   --red-soft: #f4ddd8;
   --slant: 7px;
-  --font-ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-ui: "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-num: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", var(--font-ui);
   color-scheme: light;
 }
