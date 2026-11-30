@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { asUiError, backend, type CheckRecord, type ConnectInfo, type FaultCode, type LoadedRecording, type RecordingInfo, type UiError } from "./api";
+import { Analysis } from "./Analysis";
 import { Chart, type Lane } from "./Chart";
 import { clock, formatValue } from "./format";
 import { paramName, type Dict, type Lang } from "./i18n";
@@ -230,6 +231,7 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
               {rec.file.replace(/\.ecrec$/, "")} · {t.duration} {clock(rec.durationMs)}
               {rec.simulated ? ` · ${t.simulatedTag}` : ""}
             </p>
+            <Analysis t={t} rec={rec} />
             {chartLanes.length > 0 && (
               <Chart lanes={chartLanes} durationMs={rec.durationMs} marks={rec.marks} codeTimes={rec.codes.map((c) => c.t)} view={view} onView={setView} print />
             )}

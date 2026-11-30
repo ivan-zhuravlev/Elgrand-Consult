@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { asUiError, backend, inTauri, type LoadedRecording, type RecordingInfo, type UiError } from "./api";
+import { Analysis } from "./Analysis";
 import { Chart, type Lane } from "./Chart";
 import { clock, formatValue } from "./format";
 import { paramName, type Dict } from "./i18n";
@@ -256,6 +257,8 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
                 </button>
               ))}
             </div>
+
+            <Analysis t={t} rec={rec} onShow={(r) => setView([Math.max(0, r[0] - 2000), r[1] + 2000])} />
 
             <div className="compare-bar">
               <label className="field">

@@ -1818,3 +1818,116 @@ table.pins td.num {
   color: var(--red);
   font-weight: 600;
 }
+
+/* Automatic analysis */
+
+.analysis {
+  margin: 4px 0 18px;
+}
+
+.timeline {
+  position: relative;
+  height: 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+.timeline span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  cursor: pointer;
+}
+
+.timeline-legend {
+  display: flex;
+  gap: 14px;
+  margin: 4px 0 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.timeline-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  vertical-align: 0;
+}
+
+.seg-keyOn {
+  background: #b9b2a3;
+}
+
+.seg-idle {
+  background: #7d90bd;
+}
+
+.seg-idle.warm {
+  background: var(--navy);
+}
+
+.seg-rpm2000 {
+  background: #d28e8b;
+}
+
+.seg-rpm2000.warm {
+  background: var(--red);
+}
+
+.seg-driving {
+  background: #3d7a55;
+}
+
+.findings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.finding {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 13px;
+}
+
+.finding em {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.finding.ok em {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--paper);
+}
+
+.finding.bad em {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--paper);
+}
+
+.finding.bad span {
+  color: var(--red);
+}
+
+.finding .link {
+  font-family: var(--font-num);
+  margin-right: 4px;
+}
+
+.report-sheet .finding {
+  font-size: 11px;
+}

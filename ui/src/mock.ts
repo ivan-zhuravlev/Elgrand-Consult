@@ -128,10 +128,10 @@ function mockRecording(file: string): LoadedRecording {
       v.o2_b2 = Math.round((0.44 + 0.36 * Math.sign(Math.sin(t * 1.9 + 1))) * 100) / 100;
       v.alpha_b2 = 100 + Math.round(3 * Math.sin(t * 1.9));
     }
-    v.rpm = 12.5 * Math.round((v.rpm + rev * 1750) / 12.5);
+    v.rpm = 12.5 * Math.round((v.rpm + rev * 1250) / 12.5);
     v.maf_b1 = Math.round((v.maf_b1 + rev * 0.9) * 200) / 200;
     v.tps = Math.round((0.46 + rev * 0.5) * 50) / 50;
-    v.coolant = Math.round(62 + (t / 240) * 18);
+    v.coolant = after ? Math.round(62 + Math.min(1, t / 95) * 12) : Math.round(Math.min(84, 62 + t / 4));
     v.inj_b1 = Math.round((v.inj_b1 - rev * 0.6) * 100) / 100;
     series.forEach((s) => {
       if (FAST.includes(s.id) || ms % 5000 === 0) {
