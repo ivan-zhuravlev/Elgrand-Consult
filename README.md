@@ -19,24 +19,16 @@ live data, session recording. Read-only.
 | Remembered registers per ECU (fast connect), exchange log for debugging | done |
 | E50 reference values from the service manual: idle, timing, MAF, TPS, O2, fault codes | done |
 | Guided checks from the manual, fault code help, reference page (specs, CHK–IGN, ECU terminals) | done |
-| Automatic report for a recording (idle, O2, warm-up/thermostat) | next |
+| Report to print or save as PDF | done |
+| Japanese interface | next |
+| A/T fault codes, comparing two recordings, automatic recording analysis | planned |
 
 ## Download
 
-Every push to `main` builds `Elgrand Consult.exe` on GitHub Actions: open the latest **CI** run →
-**Artifacts** → `Elgrand Consult (Windows)`. It is a single file, no installer. Windows 10/11 already
-has the WebView2 runtime it needs. The file is not signed, so SmartScreen asks once:
-"More info" → "Run anyway".
-
-## Develop
-
-```
-npm ci
-npm run dev            # interface in a browser with a mock backend (fake data)
-npx tauri dev          # the desktop app
-npx tauri build --no-bundle
-cargo test             # protocol crate
-```
+[Releases](https://github.com/ivan-zhuravlev/ElgrandConsult/releases) — the newest version is on top,
+with the list of changes (also in [`CHANGELOG.md`](CHANGELOG.md)). Download `Elgrand Consult <version>.exe`
+from **Assets** and run it: a single file, no installer. Windows 10/11 already has the WebView2 runtime
+it needs. The file is not signed, so SmartScreen asks once: "More info" → "Run anyway".
 
 ## Hardware
 

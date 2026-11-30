@@ -23,6 +23,19 @@
 | `fixtures/` | Recordings from the car |
 | `docs/` | Protocol specification and these notes |
 
+## Commands
+
+The app is the Windows exe. These commands are for working on the code:
+
+```
+npm ci                       # install the interface's packages
+npx tauri dev                # run the desktop app from source
+npx tauri build --no-bundle  # build the exe
+cargo test                   # protocol tests
+npm run dev                  # interface only, in a browser, with a fake backend and fake data —
+                             # for layout work and screenshots; it never talks to a car
+```
+
 ## Checks
 
 ```

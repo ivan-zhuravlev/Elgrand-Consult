@@ -19,13 +19,14 @@ import { Live, type Series } from "./Live";
 import { Checks } from "./Checks";
 import { Recordings } from "./Recordings";
 import { Reference } from "./Reference";
+import { Report } from "./Report";
 
 const HISTORY_MS = 60_000;
 
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = dicts[lang];
-  const [page, setPage] = useState<"diag" | "recordings" | "reference">("diag");
+  const [page, setPage] = useState<"diag" | "recordings" | "reference" | "report">("diag");
   const [conn, setConn] = useState<ConnectInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -172,7 +173,7 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
+      <header className="topbar no-print">
         <div className="brand">
           <img src="/emblem.png" alt="" />
           <div>
@@ -183,7 +184,7 @@ export function App() {
           </div>
         </div>
         <nav className="pages">
-          {(["diag", "recordings", "reference"] as const).map((p) => (
+          {(["diag", "recordings", "report", "reference"] as const).map((p) => (
             <button key={p} className={page === p ? "active" : ""} onClick={() => setPage(p)}>
               {t.nav[p]}
               {p === "diag" && live && recordingFile && <i className="rec-pip" />}
@@ -224,7 +225,9 @@ export function App() {
         </div>
       )}
 
-      {page === "reference" ? (
+      {page === "report" ? (
+        <Report t={t} lang={lang} conn={conn} codes={codes} onError={setError} />
+      ) : page === "reference" ? (
         <main className="main">
           <Reference t={t} lang={lang} />
         </main>

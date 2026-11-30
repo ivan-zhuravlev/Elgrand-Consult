@@ -19,6 +19,8 @@ interface Props {
   codeTimes: number[];
   view: [number, number];
   onView(v: [number, number]): void;
+  /// Render at 3× for print.
+  print?: boolean;
 }
 
 const LANE_H = 76;
@@ -46,7 +48,7 @@ function niceStep(spanMs: number, px: number): number {
   return steps.find((s) => s >= target) ?? 3_600_000;
 }
 
-export function Chart({ lanes, durationMs, marks, codeTimes, view, onView }: Props) {
+export function Chart({ lanes, durationMs, marks, codeTimes, view, onView, print }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(800);
@@ -99,7 +101,7 @@ export function Chart({ lanes, durationMs, marks, codeTimes, view, onView }: Pro
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = print ? 3 : window.devicePixelRatio || 1;
     c.width = Math.round(width * dpr);
     c.height = Math.round(height * dpr);
     const g = c.getContext("2d");
@@ -206,7 +208,7 @@ export function Chart({ lanes, durationMs, marks, codeTimes, view, onView }: Pro
       g.lineTo(x, height - AXIS_H);
       g.stroke();
     }
-  }, [lanes, ranges, width, height, t0, t1, hover, marks, codeTimes, xOf]);
+  }, [lanes, ranges, width, height, t0, t1, hover, marks, codeTimes, xOf, print]);
 
   // Wheel zoom needs a non-passive listener.
   useEffect(() => {

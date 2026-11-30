@@ -1523,3 +1523,224 @@ table.pins td.num {
   margin: 8px 0 0;
   padding-left: 18px;
 }
+
+/* Report */
+
+.report-page {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: auto;
+}
+
+.report-controls {
+  width: 320px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: var(--paper-2);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+
+.report-controls h2 {
+  margin: 0;
+  font: 600 20px/1.2 var(--font-num);
+  color: var(--navy);
+}
+
+.report-controls textarea {
+  font: inherit;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  resize: vertical;
+}
+
+.report-controls .check small {
+  font-size: 12px;
+}
+
+.report-controls .chips {
+  margin: 4px 0 0;
+}
+
+.report-sheet {
+  width: 186mm;
+  flex: none;
+  margin: 24px auto;
+  padding: 14mm 12mm;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 1px 0 var(--line), 0 12px 30px -18px rgba(29, 51, 107, 0.5);
+  font-size: 12px;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 3px solid var(--navy);
+  margin-bottom: 14px;
+}
+
+.sheet-head img {
+  width: 48px;
+  height: 48px;
+}
+
+.sheet-head h1 {
+  margin: 0;
+  font: 600 22px/1.2 var(--font-num);
+  color: var(--navy);
+}
+
+.sheet-head p {
+  margin: 2px 0 0;
+  color: #555;
+}
+
+.report-sheet section {
+  margin-bottom: 14px;
+  break-inside: avoid;
+}
+
+.report-sheet .sheet-rec {
+  break-inside: auto;
+}
+
+.report-sheet h2 {
+  margin: 0 0 6px;
+  padding-left: 8px;
+  border-left: 4px solid var(--red);
+  font: 600 14px/1.3 var(--font-num);
+  color: var(--navy);
+}
+
+.sheet-dl {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.sheet-dl dt {
+  color: #555;
+}
+
+.sheet-dl dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.sheet-notes {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sheet-table td,
+.sheet-table th {
+  padding: 4px 6px;
+  border-bottom: 1px solid #ddd;
+  font-size: 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.sheet-table th {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #555;
+}
+
+.sheet-table.stat-table td.num {
+  text-align: right;
+}
+
+.code-cell {
+  width: 40px;
+  font-size: 18px !important;
+  font-weight: 700;
+  color: var(--red);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.report-sheet .chart {
+  margin: 6px 0 8px;
+  border-color: #ccc;
+}
+
+.sheet-marks {
+  margin: 6px 0 0;
+}
+
+.sheet-foot {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #ccc;
+  color: #666;
+  font-size: 10px;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #root,
+  .app,
+  .report-page {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+
+  .no-print,
+  .alert,
+  .saved {
+    display: none !important;
+  }
+
+  .report-sheet {
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+.sheet-table.stat-table {
+  table-layout: fixed;
+}
+
+.sheet-table.stat-table th:first-child,
+.sheet-table.stat-table td:first-child {
+  width: 55%;
+}
+
+.sheet-table.stat-table th:not(:first-child) {
+  text-align: right;
+}
+
+.sheet-table tr {
+  break-inside: avoid;
+}

@@ -4,7 +4,25 @@
 export type Lang = "ru" | "en";
 
 const ru = {
-  nav: { diag: "Диагностика", recordings: "Записи", reference: "Справочник" },
+  nav: { diag: "Диагностика", recordings: "Записи", report: "Отчёт", reference: "Справочник" },
+  report: {
+    title: "Отчёт",
+    print: "Печать / PDF",
+    printHint: "Откроется печать Windows: выберите «Microsoft Print to PDF», чтобы сохранить файл.",
+    recording: "Запись",
+    noRecording: "без записи",
+    checks: "Результаты проверок",
+    noChecks: "Проверок пока нет.",
+    notes: "Заметки",
+    notesPlaceholder: "Симптомы, что делали, что заменили…",
+    heading: "Диагностический отчёт",
+    vehicle: "Автомобиль",
+    vehicleModel: "Модель",
+    param: "Параметр",
+    mean: "среднее",
+    stats: "Значения за запись",
+    footer: "Составлено программой Elgrand Consult (только чтение по протоколу Consult I). Нормы — по руководству Nissan Elgrand E50 1997–2002, «Автонавигатор», 2014.",
+  },
   refSource: "Все данные — из руководства Nissan Elgrand E50 1997–2002 («Автонавигатор», 2014), двигатель VG33E; номера страниц — печатные.",
   refSpecs: "Нормы обслуживания",
   refSelfDiag: "Самодиагностика без сканера",
@@ -192,7 +210,25 @@ const ru = {
 type Dict = typeof ru;
 
 const en: Dict = {
-  nav: { diag: "Diagnostics", recordings: "Recordings", reference: "Reference" },
+  nav: { diag: "Diagnostics", recordings: "Recordings", report: "Report", reference: "Reference" },
+  report: {
+    title: "Report",
+    print: "Print / PDF",
+    printHint: "Opens the Windows print dialog: choose “Microsoft Print to PDF” to save a file.",
+    recording: "Recording",
+    noRecording: "no recording",
+    checks: "Check results",
+    noChecks: "No checks yet.",
+    notes: "Notes",
+    notesPlaceholder: "Symptoms, what was done, what was replaced…",
+    heading: "Diagnostic report",
+    vehicle: "Vehicle",
+    vehicleModel: "Model",
+    param: "Parameter",
+    mean: "mean",
+    stats: "Values over the recording",
+    footer: "Made with Elgrand Consult (read-only, Consult I protocol). Reference values from the Nissan Elgrand E50 1997–2002 service manual («Автонавигатор», 2014).",
+  },
   refSource: "All data from the Nissan Elgrand E50 1997–2002 service manual («Автонавигатор», 2014), VG33E engine; printed page numbers.",
   refSpecs: "Service specs",
   refSelfDiag: "Self-diagnosis without a scanner",
