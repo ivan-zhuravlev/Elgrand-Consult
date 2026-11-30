@@ -26,7 +26,6 @@ fn main() {
             files::open_folder,
             files::get_meta,
             files::set_meta,
-            files::open_release,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Elgrand Consult");

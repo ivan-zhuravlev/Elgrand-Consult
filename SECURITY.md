@@ -10,10 +10,10 @@
   блока, чтение кодов, чтение параметров, старт и стоп потока. Команд стирания кодов, активных тестов
   и записи в блок в программе нет. Автотест при каждой сборке проверяет, что ничего другого в порт не
   уходит.
-- **Сеть.** Программа обращается в интернет только для проверки новой версии: один запрос к
-  `api.github.com`, чтобы узнать номер последнего выпуска. О вас и о машине ничего не передаётся.
-  Проверку можно выключить в настройках. Программа сама ничего не скачивает и не устанавливает — только
-  открывает страницу выпуска в браузере.
+- **Без интернета.** Программа не обращается в сеть: окну программы запрещены любые внешние адреса,
+  а при каждой сборке автоматическая проверка (`scripts/no-network.mjs`) убеждается, что в коде нет
+  сетевых вызовов. О вас и о машине никуда ничего не уходит. О новых версиях можно узнавать на GitHub:
+  **Watch → Custom → Releases**.
 - **Данные.** Записи, проверки и журналы хранятся только у вас: `Документы\Elgrand Consult\`.
   Телеметрии и аналитики нет.
 
@@ -26,7 +26,7 @@ GitHub Actions из кода этого репозитория.
 1. **Контрольная сумма.** В описании каждого выпуска указан SHA-256 файла. Сверьте его в PowerShell:
 
    ```powershell
-   Get-FileHash ".\Elgrand Consult 0.11.0.exe" -Algorithm SHA256
+   Get-FileHash ".\Elgrand Consult 0.11.1.exe" -Algorithm SHA256
    ```
 
    Строка `Hash` должна совпасть с указанной в выпуске. Не совпадает — не запускайте.
@@ -34,7 +34,7 @@ GitHub Actions из кода этого репозитория.
 2. **Подтверждение сборки** (для тех, у кого есть [GitHub CLI](https://cli.github.com/)):
 
    ```
-   gh attestation verify "Elgrand Consult 0.11.0.exe" -R ivan-zhuravlev/Elgrand-Consult
+   gh attestation verify "Elgrand Consult 0.11.1.exe" -R ivan-zhuravlev/Elgrand-Consult
    ```
 
    Команда подтверждает, что файл собран GitHub из этого репозитория и не менялся после сборки.
@@ -60,10 +60,10 @@ GitHub Actions из кода этого репозитория.
 - **Read-only.** Only read commands are sent to the ECU: init, part number, fault codes, parameter
   reads, stream start and stop. There are no commands that clear codes, run active tests or write to
   the ECU. An automated test on every build checks that nothing else is ever sent.
-- **Network.** The only internet access is the update check: one request to `api.github.com` for the
-  latest release number. Nothing about you or the car is sent. The check can be turned off in the
-  settings. The program never downloads or installs anything itself; it only opens the release page in
-  your browser.
+- **No internet.** The program never goes online: its window may not load anything from outside, and
+  every build runs a check (`scripts/no-network.mjs`) that the code has no network calls. Nothing
+  about you or the car leaves your computer. To hear about new versions, use **Watch → Custom →
+  Releases** on GitHub.
 - **Data.** Recordings, checks and logs stay on your computer: `Documents\Elgrand Consult\`. No
   telemetry, no analytics.
 
@@ -75,7 +75,7 @@ Download only from [Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/
 1. **Checksum.** Each release lists the file's SHA-256. Compare it in PowerShell:
 
    ```powershell
-   Get-FileHash ".\Elgrand Consult 0.11.0.exe" -Algorithm SHA256
+   Get-FileHash ".\Elgrand Consult 0.11.1.exe" -Algorithm SHA256
    ```
 
    If `Hash` differs from the release page, do not run the file.
@@ -83,7 +83,7 @@ Download only from [Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/
 2. **Build attestation** (with [GitHub CLI](https://cli.github.com/)):
 
    ```
-   gh attestation verify "Elgrand Consult 0.11.0.exe" -R ivan-zhuravlev/Elgrand-Consult
+   gh attestation verify "Elgrand Consult 0.11.1.exe" -R ivan-zhuravlev/Elgrand-Consult
    ```
 
    This confirms the file was built by GitHub from this repository and not changed afterwards.
@@ -105,13 +105,14 @@ do not post details in Issues until it is fixed.
 
 - **読み取り専用。** ECU には読み取りコマンドだけを送ります。コード消去・アクティブテスト・書き込みの
   コマンドはありません。ビルドごとに自動テストで確認しています。
-- **通信。** インターネットへの接続は更新確認だけです（`api.github.com` へ最新版番号を1回問い合わせ）。
-  利用者や車の情報は送りません。設定でオフにできます。自動ダウンロード・自動インストールはしません。
+- **通信なし。** インターネットには一切接続しません。ウィンドウは外部アドレスを読み込めず、ビルドごとに
+  コードにネットワーク呼び出しがないことを自動で確認しています（`scripts/no-network.mjs`）。新しい
+  バージョンは GitHub の **Watch → Custom → Releases** で通知を受け取れます。
 - **データ。** 記録はすべて `ドキュメント\Elgrand Consult\` に保存され、外部へ送られません。
 - **ダウンロードの確認。** [Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/releases)
   からのみ入手してください。各リリースに記載の SHA-256 を PowerShell の
-  `Get-FileHash ".\Elgrand Consult 0.11.0.exe" -Algorithm SHA256` で照合できます。GitHub CLI があれば
-  `gh attestation verify "Elgrand Consult 0.11.0.exe" -R ivan-zhuravlev/Elgrand-Consult` でビルド元も
+  `Get-FileHash ".\Elgrand Consult 0.11.1.exe" -Algorithm SHA256` で照合できます。GitHub CLI があれば
+  `gh attestation verify "Elgrand Consult 0.11.1.exe" -R ivan-zhuravlev/Elgrand-Consult` でビルド元も
   確認できます。ファイルはまだコード署名されていないため、初回起動時に SmartScreen の警告が出ます。
 - **車内では。** 接続は停車中に。走行中の記録は同乗者が操作してください。
 - **脆弱性の報告。** このリポジトリの **Security → Report a vulnerability** から非公開で送れます。

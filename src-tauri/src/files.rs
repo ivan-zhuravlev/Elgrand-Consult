@@ -227,17 +227,6 @@ pub async fn set_meta(app: AppHandle, file: String, meta: serde_json::Value) -> 
     fs::write(path, text).map_err(|e| ui_error("files", e.to_string()))
 }
 
-/// Opens a release page of this project in the browser (only github.com/ivan-zhuravlev/Elgrand-Consult).
-#[tauri::command]
-pub async fn open_release(app: AppHandle, url: String) -> CmdResult<()> {
-    if !url.starts_with("https://github.com/ivan-zhuravlev/Elgrand-Consult/") {
-        return Err(ui_error("files", "not a release page"));
-    }
-    app.opener()
-        .open_url(url, None::<&str>)
-        .map_err(|e| ui_error("files", e.to_string()))
-}
-
 /// Writes `<same name>.csv` next to the recording and shows it in Explorer.
 #[tauri::command]
 pub async fn export_csv(app: AppHandle, file: String) -> CmdResult<String> {

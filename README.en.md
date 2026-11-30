@@ -62,8 +62,8 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 ## Safety
 
 - The program only reads from the ECU; it has no commands that clear codes or write anything.
-- Its only internet access is a check for a newer version on GitHub (can be turned off). Nothing about
-  you or the car is sent, and nothing is downloaded automatically.
+- It never goes online; nothing about you or the car is sent anywhere. To hear about new versions,
+  use Watch → Custom → Releases on GitHub.
 - All recordings stay on your computer.
 - Download only from [Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/releases); how to
   check the file is in [SECURITY.md](SECURITY.md).

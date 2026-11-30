@@ -44,6 +44,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/release-notes.mjs check
+      - run: node scripts/no-network.mjs
       - run: npx tauri build --no-bundle
       - run: cargo clippy -p elgrand-consult -- -D warnings
       - name: Name the exe with its version

@@ -238,7 +238,6 @@ export const mockBackend: Backend = {
   async setMeta(file, meta) {
     metas.set(file, meta);
   },
-  async openRelease() {},
   async onSample(cb) {
     sampleCbs.add(cb);
     return () => sampleCbs.delete(cb);

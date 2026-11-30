@@ -21,7 +21,6 @@ import { Recordings } from "./Recordings";
 import { Reference } from "./Reference";
 import { Report } from "./Report";
 import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
-import { checkForUpdate, setUpdatesEnabled, skipVersion, type Update } from "./updates";
 
 const HISTORY_MS = 60_000;
 
@@ -42,12 +41,8 @@ export function App() {
   const [selectedRecording, setSelectedRecording] = useState<string | null>(null);
   const [simRecording, setSimRecording] = useState<string | null>(null);
   const [, setTick] = useState(0);
-  const [update, setUpdate] = useState<Update | null>(null);
   const timingCal = useTimingCal();
 
-  useEffect(() => {
-    void checkForUpdate(__APP_VERSION__).then(setUpdate);
-  }, []);
 
   const latest = useRef<Record<string, number>>({});
   const history = useRef(new Map<string, Series>());
@@ -225,38 +220,6 @@ export function App() {
             <code>{error.message}</code>
           </details>
           <button className="link" onClick={() => setError(null)}>
-            ✕
-          </button>
-        </div>
-      )}
-      {update && (
-        <div className="saved update no-print" role="status">
-          <span>{t.update.available(update.version)}</span>
-          <button
-            className="link"
-            onClick={() => (inTauri ? backend.openRelease(update.url).catch((e) => setError(asUiError(e))) : window.open(update.url))}
-          >
-            {t.update.open}
-          </button>
-          <button
-            className="link"
-            onClick={() => {
-              skipVersion(update.version);
-              setUpdate(null);
-            }}
-          >
-            {t.update.skip}
-          </button>
-          <button
-            className="link"
-            onClick={() => {
-              setUpdatesEnabled(false);
-              setUpdate(null);
-            }}
-          >
-            {t.update.never}
-          </button>
-          <button className="link close" onClick={() => setUpdate(null)}>
             ✕
           </button>
         </div>

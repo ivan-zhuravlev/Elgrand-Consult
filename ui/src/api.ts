@@ -168,7 +168,6 @@ export interface Backend {
   saveCheck(check: string, summary: string, data: unknown): Promise<void>;
   getMeta(file: string): Promise<RecordingMeta>;
   setMeta(file: string, meta: RecordingMeta): Promise<void>;
-  openRelease(url: string): Promise<void>;
   listChecks(): Promise<CheckRecord[]>;
   onSample(cb: (s: Sample) => void): Promise<UnlistenFn>;
   onProgress(cb: (p: Progress) => void): Promise<UnlistenFn>;
@@ -191,7 +190,6 @@ const tauriBackend: Backend = {
   saveCheck: (check, summary, data) => invoke("save_check", { check, summary, data }),
   getMeta: (file) => invoke("get_meta", { file }),
   setMeta: (file, meta) => invoke("set_meta", { file, meta }),
-  openRelease: (url) => invoke("open_release", { url }),
   listChecks: () => invoke("list_checks"),
   onSample: (cb) => listen<Sample>("sample", (e) => cb(e.payload)),
   onProgress: (cb) => listen<Progress>("progress", (e) => cb(e.payload)),

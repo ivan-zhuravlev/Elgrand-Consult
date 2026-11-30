@@ -95,13 +95,6 @@ export const ja: Dict = {
   advanced: "詳細設定",
   traceOpt: "ECU との通信ログを保存（デバッグ用）",
   fullCheckOpt: "全レジスタを再確認",
-  update: {
-    available: (v: string) => `新しいバージョン ${v} が公開されました。`,
-    open: "更新内容とダウンロード",
-    skip: "このバージョンをスキップ",
-    never: "確認しない",
-    option: "起動時に新しいバージョンを確認する（GitHub からバージョン番号のみ取得）",
-  },
   fromCache: "この ECU のレジスタは保存済みの情報を使用",
   traceOn: (f: string) => `通信ログ: ${f}`,
   recording: "記録中",
