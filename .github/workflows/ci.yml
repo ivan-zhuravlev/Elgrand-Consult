@@ -65,7 +65,7 @@ jobs:
           if-no-files-found: error
       # Proof that this exe was built by GitHub Actions from this repository:
       #   gh attestation verify "Elgrand Consult X.Y.Z.exe" -R ivan-zhuravlev/Elgrand-Consult
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           subject-path: out/*.exe
