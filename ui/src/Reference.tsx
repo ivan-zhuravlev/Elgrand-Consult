@@ -1,7 +1,36 @@
 import { useMemo, useState } from "react";
 
 import { paramName, type Dict, type Lang } from "./i18n";
+import { ABS_CODES, ABS_NOTES, DLC16, QD32ETI_CODES, type RefCode } from "./codesRef";
 import { PINS, SELF_DIAG, SPECS, type Pin } from "./manual";
+
+function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }) {
+  const withDetails = codes.some((c) => c.when || c.where);
+  return (
+    <table className="pins">
+      <thead>
+        <tr>
+          <th>{t.refCode}</th>
+          <th>{t.refSignal}</th>
+          {withDetails && <th>{t.refWhen}</th>}
+          {withDetails && <th>{t.refLamp}</th>}
+          {withDetails && <th>{t.refWhere}</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {codes.map((c) => (
+          <tr key={c.code}>
+            <td className="num pin-no">{c.code}</td>
+            <td>{c.name[lang]}</td>
+            {withDetails && <td>{c.when?.[lang] ?? ""}</td>}
+            {withDetails && <td>{c.lamp ? t.lamp[c.lamp] : "—"}</td>}
+            {withDetails && <td>{c.where?.[lang] ?? ""}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 export function PinTable({ t, lang, pins }: { t: Dict; lang: Lang; pins: Pin[] }) {
   return (
@@ -35,6 +64,16 @@ export function PinTable({ t, lang, pins }: { t: Dict; lang: Lang; pins: Pin[] }
 
 export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
   const [q, setQ] = useState("");
+  const [codeSet, setCodeSet] = useState<"vg33e" | "qd32eti" | "abs">("vg33e");
+  const vg33e: RefCode[] = [
+    ...Object.entries(t.codes).map(([code, c]) => ({
+      code,
+      name: { ru: c.name, en: c.name },
+      when: { ru: c.when, en: c.when },
+      lamp: c.lamp ? ("on" as const) : ("off" as const),
+    })),
+    { code: "55", name: { ru: t.codesNone, en: t.codesNone } },
+  ].sort((a, b) => a.code.localeCompare(b.code));
   const pins = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return PINS;
@@ -81,6 +120,28 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
           </ol>
         </section>
       </div>
+      <section className="ref-codes">
+        <h3 className="band-title">
+          <span>{t.refCodes}</span>
+        </h3>
+        <div className="seg">
+          {(["vg33e", "qd32eti", "abs"] as const).map((k) => (
+            <button key={k} className={codeSet === k ? "chip on" : "chip"} onClick={() => setCodeSet(k)}>
+              {t.refCodeSets[k]}
+            </button>
+          ))}
+        </div>
+        <p className={codeSet === "vg33e" ? "fine" : "fine unverified"}>{codeSet === "vg33e" ? t.refFromManual(138) : t.refUnverified}</p>
+        <CodeTable t={t} lang={lang} codes={codeSet === "vg33e" ? vg33e : codeSet === "qd32eti" ? QD32ETI_CODES : ABS_CODES} />
+        {codeSet === "abs" && (
+          <ul className="fine notes">
+            {ABS_NOTES.map((n, i) => (
+              <li key={i}>{n[lang]}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section>
         <h3 className="band-title">
           <span>{t.refPins}</span>
@@ -88,6 +149,23 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
         </h3>
         <input className="pin-search" value={q} placeholder={t.refSearch} onChange={(e) => setQ(e.target.value)} />
         <PinTable t={t} lang={lang} pins={pins} />
+      </section>
+
+      <section className="ref-dlc">
+        <h3 className="band-title">
+          <span>{t.refDlc16}</span>
+        </h3>
+        <p className="fine unverified">{t.refDlc16Note}</p>
+        <table className="pins">
+          <tbody>
+            {DLC16.map((p) => (
+              <tr key={p.pin}>
+                <td className="num pin-no">{p.pin}</td>
+                <td>{p.name[lang]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
     </div>
   );

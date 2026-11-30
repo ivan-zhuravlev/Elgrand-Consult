@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   core:
     strategy:
@@ -35,10 +38,32 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: node scripts/release-notes.mjs check
       - run: npx tauri build --no-bundle
       - run: cargo clippy -p elgrand-consult -- -D warnings
+      - name: Name the exe with its version
+        id: exe
+        shell: bash
+        run: |
+          v=$(node scripts/release-notes.mjs version)
+          mkdir -p out
+          cp "target/release/Elgrand Consult.exe" "out/Elgrand Consult $v.exe"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: Elgrand Consult (Windows)
-          path: target/release/*.exe
+          name: Elgrand Consult ${{ steps.exe.outputs.version }} (Windows)
+          path: out/*.exe
           if-no-files-found: error
+      - name: Publish a release for a new version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.exe.outputs.version }}
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "v$v already released"
+          else
+            node scripts/release-notes.mjs notes > notes.md
+            gh release create "v$v" "out/Elgrand Consult $v.exe" --title "Elgrand Consult $v" --notes-file notes.md --target "$GITHUB_SHA"
+          fi

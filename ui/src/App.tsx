@@ -177,7 +177,9 @@ export function App() {
           <img src="/emblem.png" alt="" />
           <div>
             <strong>Elgrand Consult</strong>
-            <span>{t.appSubtitle}</span>
+            <span>
+              {t.appSubtitle} · v{__APP_VERSION__}
+            </span>
           </div>
         </div>
         <nav className="pages">

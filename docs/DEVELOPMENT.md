@@ -32,3 +32,11 @@ cargo test --all
 ```
 
 GitHub Actions runs the same on Windows and Linux for every push.
+
+## Releases
+
+1. Raise the version in `package.json` and `Cargo.toml` (`[workspace.package]`) — they must match.
+2. Add a section `## <version> — <date>` to `CHANGELOG.md` (what was added, changed, fixed).
+3. Push to `main`. CI checks that the versions and the changelog agree, builds
+   `Elgrand Consult <version>.exe` and, for a version not released yet, publishes a GitHub release
+   `v<version>` with the exe and the changelog section as notes.

@@ -1500,3 +1500,26 @@ table.pins td.num {
   text-align: left;
   font-size: 13px;
 }
+
+.seg {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.unverified {
+  padding: 4px 10px;
+  border-left: 3px solid var(--red);
+  background: var(--red-soft);
+  color: var(--ink);
+}
+
+.ref-codes,
+.ref-dlc {
+  margin-bottom: 28px;
+}
+
+.notes {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
