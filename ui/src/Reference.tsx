@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 import { paramName, type Dict, type Lang } from "./i18n";
 import { ABS_CODES, ABS_NOTES, DLC16, QD32ETI_CODES, type RefCode } from "./codesRef";
-import { PINS, SELF_DIAG, SPECS, type Pin } from "./manual";
+import { AT_PINS, AT_SELF_DIAG, AT_SELF_DIAG_NOTES, PINS, SELF_DIAG, SPECS, type Pin } from "./manual";
 
 function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }) {
   const withDetails = codes.some((c) => c.when || c.where);
@@ -149,6 +149,35 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
         </h3>
         <input className="pin-search" value={q} placeholder={t.refSearch} onChange={(e) => setQ(e.target.value)} />
         <PinTable t={t} lang={lang} pins={pins} />
+      </section>
+
+      <section className="ref-at">
+        <h3 className="band-title">
+          <span>{t.refAt}</span>
+          <small>{t.page(195)}</small>
+        </h3>
+        <ul className="selfdiag plain">
+          {AT_SELF_DIAG_NOTES.map((n, i) => (
+            <li key={i}>{n[lang]}</li>
+          ))}
+        </ul>
+        <table className="pins">
+          <tbody>
+            {AT_SELF_DIAG.map((n, i) => (
+              <tr key={i}>
+                <td className="num pin-no">
+                  {t.flash} {i + 1}
+                </td>
+                <td>{n[lang]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <h3 className="band-title sub">
+          <span>{t.refAtPins}</span>
+          <small>{t.page(192)}</small>
+        </h3>
+        <PinTable t={t} lang={lang} pins={AT_PINS} />
       </section>
 
       <section className="ref-dlc">

@@ -32,7 +32,31 @@ const REFS: Reference[] = [
   { param: "o2_b2", state: "rpm2000", warm: true, expect: o2, unit: null, note: null, page: 142 },
 ];
 
+const AT_IDS: [string, string][] = [
+  ["at_gear", "gear"], ["at_lever", "lever"], ["at_speed", "km/h"], ["at_vss_at", "km/h"], ["at_vss_mtr", "km/h"],
+  ["at_rpm", "rpm"], ["at_tps", "V"], ["at_throttle", "%"], ["at_fluid", "V"], ["at_line_pressure", "%"],
+  ["at_tcc", "%"], ["at_battery", "V"], ["at_multi1", "bits"], ["at_multi2", "bits"], ["at_multi3", "bits"],
+];
+
+const atInfo: ConnectInfo = {
+  unit: "at",
+  source: "simulator",
+  simulated: true,
+  simRecording: null,
+  initByte: 0xea,
+  partNumber: null,
+  partHex: null,
+  vehicle: "Nissan Elgrand E50",
+  engine: "A/T",
+  manual: "Nissan Elgrand E50 1997–2002, «Автонавигатор», 2014",
+  params: AT_IDS.map(([id, unit]) => ({ id, unit, evidence: null, fast: true, bits: [], refs: [] })),
+  missing: [],
+  fromCache: false,
+  traceFile: null,
+};
+
 const info: ConnectInfo = {
+  unit: "engine",
   source: "simulator",
   simulated: true,
   initByte: 0xef,
@@ -75,6 +99,8 @@ function values(t: number): Record<string, number> {
     alpha_b2: 100,
     bits_13: 5,
     learn_b1: 96, learn_b2: 104, bits_1e: 64, bits_1f: 1, bits_21: 112,
+    at_gear: 1, at_lever: 0x83, at_speed: 0, at_vss_at: 0, at_vss_mtr: 0, at_rpm: 768, at_tps: 0.46, at_throttle: 0,
+    at_fluid: Math.round((0.8 - t / 600) * 100) / 100, at_line_pressure: 28.8, at_tcc: 0, at_battery: 13.92, at_multi1: 0, at_multi2: 0, at_multi3: 128,
     reg_3B: 20, reg_3D: 2, reg_3E: 2, reg_3F: 100, reg_40: 122, reg_43: 25, reg_44: 100, reg_45: 0, reg_46: 117, reg_47: 124,
   };
 }
@@ -145,6 +171,7 @@ export const mockBackend: Backend = {
       progressCbs.forEach((cb) => cb(p));
       await sleep(40);
     }
+    if (opts.unit === "at") return { ...atInfo, traceFile: opts.trace ? "2026-11-30 17-48 обмен.txt" : null };
     return { ...info, simRecording: opts.simRecording, traceFile: opts.trace ? "2026-11-30 17-48 обмен.txt" : null };
   },
   async readCodes() {

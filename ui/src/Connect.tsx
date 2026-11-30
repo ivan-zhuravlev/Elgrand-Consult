@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { backend, SIMULATOR, type ConnectOptions, type PortInfo, type Progress, type RecordingInfo } from "./api";
+import { backend, SIMULATOR, type ConnectOptions, type PortInfo, type Progress, type RecordingInfo, type Unit } from "./api";
 import type { Dict } from "./i18n";
 
 interface Props {
@@ -19,6 +19,7 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
   const [sim, setSim] = useState<string>(simRecording ?? "");
   const [trace, setTrace] = useState(false);
   const [fullCheck, setFullCheck] = useState(false);
+  const [unit, setUnit] = useState<Unit>("engine");
 
   const refresh = async () => {
     const list = await backend.listPorts();
@@ -34,7 +35,8 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
   useEffect(() => setSim(simRecording ?? ""), [simRecording]);
 
   const opts = (simulated: boolean): ConnectOptions => ({
-    simRecording: simulated && sim ? sim : null,
+    unit,
+    simRecording: simulated && sim && unit === "engine" ? sim : null,
     fullCheck,
     trace,
   });
@@ -50,6 +52,17 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
         <img className="connect-emblem" src="/emblem.png" alt="" />
         <h1>{t.connectTitle}</h1>
         <p className="muted">{t.connectHint}</p>
+
+        <div className="field-head">
+          <span className="label">{t.unitLabel}</span>
+        </div>
+        <div className="seg">
+          {(["engine", "at"] as const).map((u) => (
+            <button key={u} className={unit === u ? "chip on" : "chip"} onClick={() => setUnit(u)} disabled={busy}>
+              {t.units2[u]}
+            </button>
+          ))}
+        </div>
 
         <div className="field-head">
           <span className="label">{t.port}</span>

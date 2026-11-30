@@ -169,7 +169,7 @@ export function App() {
     if (conn) await disconnect();
     setSimRecording(file);
     setPage("diag");
-    await connect(SIMULATOR, { simRecording: file, fullCheck: false, trace: false });
+    await connect(SIMULATOR, { unit: "engine", simRecording: file, fullCheck: false, trace: false });
   };
 
   const nowMs = performance.now();
@@ -255,6 +255,7 @@ export function App() {
                 {conn.vehicle}
                 <small>{conn.engine}</small>
               </div>
+              {conn.unit === "at" && <p className="fine unverified">{t.atNote}</p>}
               <dl>
                 <dt>{t.partNumber}</dt>
                 <dd className="num" title={conn.partHex ?? ""}>
@@ -269,7 +270,7 @@ export function App() {
               {conn.traceFile && <p className="fine">{t.traceOn(conn.traceFile)}</p>}
             </div>
             <nav className="tabs">
-              {(["live", "codes", "checks"] as const).map((k) => (
+              {(conn.unit === "at" ? (["live", "codes"] as const) : (["live", "codes", "checks"] as const)).map((k) => (
                 <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
                   <span>{t.tabs[k]}</span>
                   {k === "codes" && codes && codes.length > 0 && <em>{codes.length}</em>}
@@ -303,6 +304,7 @@ export function App() {
               />
             ) : tab === "codes" ? (
               <Codes
+                at={conn.unit === "at"}
                 t={t}
                 lang={lang}
                 codes={codes}

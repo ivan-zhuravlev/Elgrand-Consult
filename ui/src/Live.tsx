@@ -264,6 +264,7 @@ export function Live(props: Props) {
         ))}
       </div>
 
+      {(slow.length > 0 || unknown.length > 0) && (
       <div className="tables">
         <section>
           <h3 className="band-title">
@@ -307,6 +308,7 @@ export function Live(props: Props) {
           )}
         </section>
       </div>
+      )}
     </div>
   );
 }

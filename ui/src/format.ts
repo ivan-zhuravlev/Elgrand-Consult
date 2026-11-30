@@ -8,10 +8,18 @@ const DECIMALS: Record<string, number> = {
   inj_b1: 2,
   inj_b2: 2,
   aac: 1,
+  at_tps: 2,
+  at_fluid: 2,
+  at_battery: 2,
+  at_line_pressure: 1,
 };
+
+/// A/T selector codes ([PLMS]).
+const LEVER: Record<number, string> = { 0x80: "D", 0x81: "2", 0x82: "1", 0x83: "N/P", 0x87: "R" };
 
 export function formatValue(id: string, v: number | undefined): string {
   if (v === undefined || Number.isNaN(v)) return "—";
+  if (id === "at_lever") return LEVER[v] ?? `0x${v.toString(16).toUpperCase()}`;
   return v.toFixed(DECIMALS[id] ?? 0);
 }
 

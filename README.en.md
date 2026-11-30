@@ -39,6 +39,7 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 | | |
 |---|---|
 | **Live data** | Engine speed, MAF, coolant, O2 sensors, throttle, injection, timing and more; charts; reference values on each tile ("OK" / "out of range") |
+| **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages |
 | **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light, battery against a multimeter, compression |
 | **Recordings** | Every drive is saved automatically; marks on the way; charts, CSV export, playback in the simulator |

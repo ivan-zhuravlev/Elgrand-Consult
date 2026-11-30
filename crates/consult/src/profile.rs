@@ -197,6 +197,55 @@ fn e50_references() -> Vec<Reference> {
     ]
 }
 
+/// The E50 automatic transmission ECU (init `EA`). Nothing confirmed yet.
+pub fn elgrand_e50_at() -> Profile {
+    use EngineState::KeyOn;
+    let r = |param, value, note, page| Reference {
+        param,
+        state: KeyOn,
+        warm: false,
+        expect: Expect::About { value },
+        unit: None,
+        note: Some(note),
+        page,
+    };
+    let params = params::automatic_transmission();
+    Profile {
+        id: "elgrand-e50-at",
+        vehicle: "Nissan Elgrand E50",
+        engine: "A/T",
+        part_numbers: &[],
+        fast: &[
+            "at_gear",
+            "at_lever",
+            "at_speed",
+            "at_vss_at",
+            "at_vss_mtr",
+            "at_rpm",
+            "at_tps",
+            "at_throttle",
+            "at_fluid",
+            "at_line_pressure",
+            "at_tcc",
+            "at_battery",
+            "at_multi1",
+            "at_multi2",
+            "at_multi3",
+        ],
+        params,
+        confirmed: &[],
+        manual_consistent: &[],
+        // p. 192, A/T ECU terminals: throttle sensor (VG33E) and fluid temperature sensor.
+        references: vec![
+            r("at_tps", 0.4, "pedal_released", 192),
+            r("at_tps", 3.4, "pedal_floored", 192),
+            r("at_fluid", 1.5, "fluid_20", 192),
+            r("at_fluid", 0.5, "fluid_80", 192),
+        ],
+        bits: &[],
+    }
+}
+
 /// The profile for a part number such as `23710-VE460`.
 pub fn for_part_number(_part_number: Option<&str>) -> Profile {
     elgrand_e50()
@@ -231,6 +280,10 @@ mod tests {
         for r in &p.references {
             assert!(p.param(r.param).is_some(), "{}", r.param);
             assert!(r.page >= 131 && r.page <= 144, "{}", r.param);
+        }
+        let at = elgrand_e50_at();
+        for r in &at.references {
+            assert!(at.param(r.param).is_some(), "{}", r.param);
         }
         assert_eq!(p.evidence("tps"), Some(Evidence::Car));
         assert_eq!(p.evidence("maf_b1"), Some(Evidence::Manual));

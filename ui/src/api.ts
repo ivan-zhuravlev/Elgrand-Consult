@@ -42,13 +42,17 @@ export interface ParamInfo {
   refs: Reference[];
 }
 
+export type Unit = "engine" | "at";
+
 export interface ConnectOptions {
+  unit: Unit;
   simRecording: string | null;
   fullCheck: boolean;
   trace: boolean;
 }
 
 export interface ConnectInfo {
+  unit: Unit;
   source: string;
   simulated: boolean;
   simRecording: string | null;

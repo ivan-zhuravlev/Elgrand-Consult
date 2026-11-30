@@ -96,6 +96,16 @@ impl DemoLink {
     }
 }
 
+impl DemoLink {
+    /// The E50 A/T ECU simulator (values from the PLMS table, not recorded on the car).
+    pub fn at() -> Self {
+        DemoLink {
+            sim: SimEcu::e50_at(),
+            owed: Duration::ZERO,
+        }
+    }
+}
+
 impl Link for DemoLink {
     fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.sim.write(bytes)

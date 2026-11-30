@@ -74,6 +74,7 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
   const chosenChecks = checks.filter((_, i) => picked.has(i));
   const vehicle = conn ? `${conn.vehicle} · ${conn.engine}` : rec ? `${rec.vehicle} · ${rec.engine}` : "—";
   const partNumber = conn?.partNumber ?? rec?.partNumber ?? "—";
+  const describe = (code: string) => (conn?.unit === "at" ? undefined : t.codes[code]);
   const today = new Date().toLocaleString(lang, { dateStyle: "long", timeStyle: "short" });
 
   return (
@@ -191,12 +192,12 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
                   <tr key={c.code}>
                     <td className="num code-cell">{c.code}</td>
                     <td>
-                      <b>{t.codes[c.code]?.name ?? t.codeUnknown}</b>
+                      <b>{describe(c.code)?.name ?? t.codeUnknown}</b>
                       <br />
                       <small>
                         {t.startsAgo(c.starts)}
-                        {t.codes[c.code] && <> · {t.codes[c.code].lamp ? t.lampOn : t.lampOff}</>}
-                        {t.codes[c.code] && <> · {t.codes[c.code].when}</>}
+                        {describe(c.code) && <> · {describe(c.code)?.lamp ? t.lampOn : t.lampOff}</>}
+                        {describe(c.code) && <> · {describe(c.code)?.when}</>}
                       </small>
                     </td>
                   </tr>

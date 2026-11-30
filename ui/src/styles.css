@@ -1744,3 +1744,20 @@ table.pins td.num {
 .sheet-table tr {
   break-inside: avoid;
 }
+
+.selfdiag.plain {
+  list-style: disc;
+  margin-bottom: 10px;
+}
+
+.band-title.sub {
+  margin-top: 16px;
+}
+
+.ref-at {
+  margin-bottom: 28px;
+}
+
+.ecu-card .unverified {
+  margin: 8px 0 0;
+}

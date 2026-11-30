@@ -128,6 +128,36 @@ pub fn engine() -> Vec<Param> {
     ]
 }
 
+/// Automatic transmission ECU ([PLMS] A/T table). None of these scalings is confirmed on the
+/// E50 yet; selector codes: 0x80 D, 0x81 2, 0x82 1, 0x83 N/P, 0x87 R.
+pub fn automatic_transmission() -> Vec<Param> {
+    vec![
+        Param::new("at_vss_at", &[0x00], "km/h", byte(1.0)),
+        Param::new("at_vss_mtr", &[0x01], "km/h", byte(1.0)),
+        Param::new("at_tps", &[0x02], "V", byte(0.02)),
+        Param::new("at_fluid", &[0x03], "V", byte(0.02)),
+        Param::new("at_battery", &[0x04], "V", byte(0.08)),
+        Param::new("at_rpm", &[0x06], "rpm", byte(32.0)),
+        Param::new("at_multi1", &[0x08], "bits", Decode::Bits),
+        Param::new("at_multi2", &[0x09], "bits", Decode::Bits),
+        Param::new("at_multi3", &[0x0A], "bits", Decode::Bits),
+        Param::new(
+            "at_gear",
+            &[0x0C],
+            "gear",
+            Decode::Byte {
+                scale: 1.0,
+                offset: 1.0,
+            },
+        ),
+        Param::new("at_lever", &[0x0D], "lever", Decode::Raw),
+        Param::new("at_speed", &[0x0E], "km/h", byte(1.0)),
+        Param::new("at_throttle", &[0x0F], "%", byte(1.0 / 2.55)),
+        Param::new("at_line_pressure", &[0x10], "%", byte(0.64)),
+        Param::new("at_tcc", &[0x11], "%", byte(1.0)),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

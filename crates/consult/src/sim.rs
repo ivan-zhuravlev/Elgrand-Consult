@@ -126,6 +126,34 @@ impl SimEcu {
         sim
     }
 
+    /// The E50 A/T ECU as the [PLMS] table describes it, parked with the engine idling.
+    /// Values are illustrative, not recorded on the car.
+    pub fn e50_at() -> Self {
+        let mut sim = SimEcu::new(SimConfig {
+            init_byte: cmd::INIT_AT,
+            part_number: Vec::new(),
+            codes: Vec::new(),
+            supported: vec![
+                0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x08, 0x09, 0x0A, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11,
+            ],
+            rx_burst_limit: Some(18),
+            lose_sent_byte: None,
+        });
+        for (reg, value) in [
+            (0x02, 23),  // 0.46 V
+            (0x03, 40),  // 0.80 V
+            (0x04, 174), // 13.92 V
+            (0x06, 24),  // 768 rpm
+            (0x0A, 0x80),
+            (0x0C, 0),
+            (0x0D, 0x83), // N/P
+            (0x10, 45),
+        ] {
+            sim.values[reg] = value;
+        }
+        sim
+    }
+
     pub fn with_feed(mut self, feed: Feed) -> Self {
         self.feed = Some(feed);
         self

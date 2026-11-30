@@ -183,6 +183,7 @@ fn only_read_commands_are_sent() {
 
     let allowed = [
         cmd::FRAME_START,
+        cmd::INIT_AT,
         cmd::INIT_ENGINE,
         cmd::INIT_ENGINE_1996,
         cmd::PART_NUMBER,
@@ -289,4 +290,32 @@ fn recorded_session_reads_back_and_replays() {
     let rec = session.to_recording(&profile.params);
     assert_eq!(rec.params.len(), supported.len());
     assert!(!rec.rows.is_empty());
+}
+
+/// The A/T ECU answers its own init and the same read commands.
+#[test]
+fn automatic_transmission_unit() {
+    use consult::live::List;
+    use consult::profile::elgrand_e50_at;
+
+    let mut ecu = Ecu::new(SimEcu::e50_at());
+    // The engine init gets no answer from this unit.
+    assert!(matches!(ecu.connect(), Err(Error::NoAnswer)));
+    assert_eq!(ecu.connect_unit(&[cmd::INIT_AT]).expect("connect"), cmd::INIT_AT);
+    assert!(ecu.fault_codes().expect("codes").is_empty());
+
+    let profile = elgrand_e50_at();
+    let plan = Plan::new(&profile.params, profile.fast);
+    let fast = plan.fast.expect("fast list");
+    assert!(fast.regs().len() <= MAX_REGISTERS);
+    let list = List {
+        params: fast.params.clone(),
+    };
+    let mut stream = ecu.stream(&list.regs()).expect("stream");
+    let values = list.decode(&stream.next_frame().expect("frame"));
+    stream.stop().expect("stop");
+    let get = |id: &str| values.iter().find(|(k, _)| k == id).map(|(_, v)| *v);
+    assert_eq!(get("at_gear"), Some(1.0));
+    assert_eq!(get("at_lever"), Some(f64::from(0x83)));
+    assert_eq!(get("at_rpm"), Some(768.0));
 }

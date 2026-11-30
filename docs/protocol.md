@@ -117,6 +117,36 @@ R-1, so lists are not rotated every frame:
 - then every other list gets 3 frames;
 - repeat.
 
+## 9. Automatic transmission ECU
+
+Source: [PLMS] A/T table; [MAN] p. 192 shows the E50 A/T ECU wired to the Consult line (RX, CLK, TX).
+
+| Item | Value | Status |
+|---|---|---|
+| Init | `FF FF EA`, answer `15` | [PLMS]; not yet tried on the E50 |
+| Fault codes | `D1`, same framing as the engine | [PLMS]; **meaning of the code bytes unknown** — shown raw |
+| Part number | not asked (the PLMS entry is garbled) | — |
+| Live data | `5A rr` + `F0`, as for the engine | assumed from the engine; to confirm |
+
+| Reg | Name | Conversion [PLMS] |
+|---|---|---|
+| 00 | Vehicle speed, A/T sensor | km/h |
+| 01 | Vehicle speed, meter | km/h |
+| 02 | Throttle sensor | x / 50 V |
+| 03 | Fluid temperature sensor | x / 50 V ([MAN]: 20 °C ≈1.5 V, 80 °C ≈0.5 V) |
+| 04 | Battery | x × 0.08 V |
+| 06 | Engine speed | x × 32 rpm |
+| 08, 09, 0A | Switch bits | bit positions garbled in the source |
+| 0C | Gear | x + 1 |
+| 0D | Selector | 80 D, 81 2, 82 1, 83 N/P, 87 R |
+| 0E | Vehicle speed | km/h |
+| 0F | Throttle opening | x / 2.55 % |
+| 10 | Line pressure solenoid duty | x × 0.64 % |
+| 11 | Lock-up solenoid duty | % |
+
+Without a scanner, the A/T reports faults by flashing the POWER indicator: 11 circuits in a fixed
+order ([MAN] p. 195), listed in the app's Reference page.
+
 ## 8. Open questions
 
 | Question | How to check |
@@ -126,3 +156,4 @@ R-1, so lists are not rotated every frame:
 | Bank 2 front O2 flat at ~0.3 V | Record again warm (> 80 °C) at idle and 2000 rpm; [MAN] expects 0–0.3 ↔ 0.5–1 V. The E50 manual names sensors left (terminal 55, code 33) and right (terminal 29, code 53); PLMS calls 0A "RH", so 0A is probably the right side — **unconfirmed**: unplug one sensor at idle and see which register drops. |
 | Undocumented registers 3B, 3D–40, 43–47 | Record while changing one thing at a time (A/C, lights, gear, warm-up). |
 | E50 reference values | Done for idle speed, timing, MAF, TPS, O2 from [MAN] — `docs/e50-reference.md`. |
+| A/T ECU over Consult (§9) | Connect with unit = A/T at the car: does it answer `EA`? Record codes raw and compare with the POWER-lamp result. |

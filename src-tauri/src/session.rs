@@ -151,6 +151,7 @@ pub struct ParamInfo {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectInfo {
+    unit: &'static str,
     source: String,
     simulated: bool,
     sim_recording: Option<String>,
@@ -260,17 +261,21 @@ pub async fn connect(
     app: AppHandle,
     state: State<'_, AppState>,
     source: String,
+    unit: Option<String>,
     sim_recording: Option<String>,
     full_check: bool,
     trace: bool,
 ) -> CmdResult<ConnectInfo> {
+    let at = unit.as_deref() == Some("at");
     let mut conn = lock(&state.conn)?;
     stop_thread(&mut conn);
     finish_recording(&state.rec);
     *conn = Conn::None;
 
     let simulated = source == SIMULATOR;
-    let mut link: BoxLink = if simulated {
+    let mut link: BoxLink = if simulated && at {
+        Box::new(DemoLink::at())
+    } else if simulated {
         let rec = match &sim_recording {
             Some(file) => {
                 let s = files::simulator_source(&app, file)?;
@@ -296,11 +301,24 @@ pub async fn connect(
 
     let mut ecu = Ecu::new(link);
     progress("init", 0, 1);
-    let init_byte = ecu.connect()?;
-    progress("partNumber", 0, 1);
-    let part = ecu.part_number().ok();
+    let init_byte = if at {
+        ecu.connect_unit(&[consult::ecu::cmd::INIT_AT])?
+    } else {
+        ecu.connect()?
+    };
+    // The A/T ECU's part number command is not documented reliably, so it is not asked.
+    let part = if at {
+        None
+    } else {
+        progress("partNumber", 0, 1);
+        ecu.part_number().ok()
+    };
     let part_number = part.as_ref().and_then(|p| p.text());
-    let profile = for_part_number(part_number.as_deref());
+    let profile = if at {
+        consult::profile::elgrand_e50_at()
+    } else {
+        for_part_number(part_number.as_deref())
+    };
 
     let all: BTreeSet<u8> = profile
         .params
@@ -334,6 +352,7 @@ pub async fn connect(
         .cloned()
         .partition(|p| p.regs.iter().all(|r| supported.contains(r)));
     let info = ConnectInfo {
+        unit: if at { "at" } else { "engine" },
         source: source.clone(),
         simulated,
         sim_recording,

@@ -125,3 +125,45 @@ export const CODE_CHECKS: Record<string, { pins: string[]; params: string[]; ext
   "43": { pins: ["38", "48", "56"], params: ["tps"] },
   "54": { pins: ["5, 14", "15"], params: [] },
 };
+
+/// A/T ECU terminals (p. 192). The number in brackets is the terminal on the other ECU variant.
+export const AT_PINS: Pin[] = [
+  { pins: "25 (28)", name: l("Датчик скорости 1 (выходной вал)", "Vehicle speed sensor 1 (output shaft)"), values: l("30 км/ч: 1 В и больше (перем. напряжение) · стоит ≈0 В", "30 km/h: 1 V or more (AC) · standing ≈0 V"), page: 192, params: ["at_vss_at"] },
+  { pins: "27 (29)", name: l("Датчик скорости 2 (комбинация приборов)", "Vehicle speed sensor 2 (instrument cluster)"), values: l("при движении меняется 5 В ↔ 1 В", "while moving: 5 V ↔ 1 V"), page: 192, params: ["at_vss_mtr"] },
+  { pins: "28 (46)", name: l("Consult RX", "Consult RX"), values: l("—", "—"), page: 192 },
+  { pins: "29 (47)", name: l("Consult CLK", "Consult CLK"), values: l("—", "—"), page: 192 },
+  { pins: "30 (45)", name: l("Consult TX", "Consult TX"), values: l("—", "—"), page: 192 },
+  { pins: "31 (18)", name: l("Питание датчика дросселя / педали", "Throttle / pedal sensor supply"), values: l("4,5–5,5 В", "4.5–5.5 V"), page: 192 },
+  { pins: "33 (20)", name: l("Датчик температуры масла АКП", "A/T fluid temperature sensor"), values: l("20 °C ≈1,5 В · 80 °C ≈0,5 В", "20 °C ≈1.5 V · 80 °C ≈0.5 V"), page: 192, params: ["at_fluid"] },
+  { pins: "34 (19)", name: l("Сигнал датчика дросселя / педали", "Throttle / pedal sensor signal"), values: l("VG33E: отпущена ≈0,4 В · до упора ≈3,4 В", "VG33E: released ≈0.4 V · floored ≈3.4 V"), page: 192, params: ["at_tps"] },
+];
+
+/// A/T self-diagnosis with the POWER indicator (p. 195): flash number → circuit.
+export const AT_SELF_DIAG: L[] = [
+  l("Датчик скорости 1", "Vehicle speed sensor 1"),
+  l("Датчик скорости 2", "Vehicle speed sensor 2"),
+  l("Датчик дросселя или педали акселератора", "Throttle or accelerator pedal sensor"),
+  l("Соленоид переключения A", "Shift solenoid A"),
+  l("Соленоид переключения B", "Shift solenoid B"),
+  l("Соленоид муфты торможения двигателем", "Overrun clutch solenoid"),
+  l("Соленоид блокировки гидротрансформатора", "Torque converter clutch solenoid"),
+  l("Датчик температуры масла АКП или питание", "A/T fluid temperature sensor or power supply"),
+  l("Сигнал оборотов двигателя", "Engine speed signal"),
+  l("Соленоид давления в магистрали", "Line pressure solenoid"),
+  l("Переключатель диапазонов, выключатель O/D, выключатели ХХ и полного дросселя", "Range switch, O/D switch, idle and full throttle switches"),
+];
+
+export const AT_SELF_DIAG_NOTES: L[] = [
+  l(
+    "При неисправности индикатор POWER горит 2 с после включения зажигания, затем мигает 8 с. Без неисправностей — горит 2 с и гаснет.",
+    "With a fault, the POWER indicator lights for 2 s after key on, then flashes for 8 s. With no fault — lights for 2 s and goes out.",
+  ),
+  l(
+    "Режим самодиагностики запускается последовательностью: прогрев, ключ ON/OFF дважды, селектор P → D → 2 → 1 с переключением O/D, педаль в пол (14 шагов, с. 195). Затем индикатор показывает по очереди 11 цепей: длинная вспышка — неисправна.",
+    "Self-diagnosis is started by a sequence: warm-up, key on/off twice, selector P → D → 2 → 1 with O/D switching, pedal floored (14 steps, p. 195). The indicator then shows 11 circuits in turn: a long flash means faulty.",
+  ),
+  l(
+    "Частое мигание 4 Гц — потерялось резервное питание памяти (отключали аккумулятор или он ослаб).",
+    "Rapid 4 Hz flashing — memory backup power was lost (battery disconnected or weak).",
+  ),
+];

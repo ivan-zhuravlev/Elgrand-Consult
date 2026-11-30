@@ -5,6 +5,8 @@ import { CODE_CHECKS, PINS } from "./manual";
 import { PinTable } from "./Reference";
 
 interface Props {
+  /// A/T codes have no known meaning: shown raw.
+  at: boolean;
   t: Dict;
   lang: Lang;
   codes: FaultCode[] | null;
@@ -38,7 +40,8 @@ function WhatToCheck({ t, lang, code, latest, units }: { t: Dict; lang: Lang; co
   );
 }
 
-export function Codes({ t, lang, codes, busy, latest, units, onRead }: Props) {
+export function Codes({ at, t, lang, codes, busy, latest, units, onRead }: Props) {
+  const known = (code: string) => (at ? undefined : t.codes[code]);
   return (
     <div className="codes">
       <div className="live-bar">
@@ -56,19 +59,19 @@ export function Codes({ t, lang, codes, busy, latest, units, onRead }: Props) {
             <li key={c.code} className="code">
               <span className="code-disc">{c.code}</span>
               <div className="code-body">
-                <div className="code-name">{t.codes[c.code]?.name ?? t.codeUnknown}</div>
+                <div className="code-name">{known(c.code)?.name ?? (at ? `${t.units2.at} 0x${c.code}` : t.codeUnknown)}</div>
                 <div className="muted">
                   {t.startsAgo(c.starts)}
-                  {t.codes[c.code] && <> · {t.codes[c.code].lamp ? t.lampOn : t.lampOff}</>}
+                  {known(c.code) && <> · {known(c.code)?.lamp ? t.lampOn : t.lampOff}</>}
                 </div>
-                {t.codes[c.code] && <div className="code-when">{t.codes[c.code].when}</div>}
-                <WhatToCheck t={t} lang={lang} code={c.code} latest={latest} units={units} />
+                {known(c.code) && <div className="code-when">{known(c.code)?.when}</div>}
+                {!at && <WhatToCheck t={t} lang={lang} code={c.code} latest={latest} units={units} />}
               </div>
             </li>
           ))}
         </ul>
       )}
-      <p className="fine">{t.codesNote}</p>
+      <p className={at ? "fine unverified" : "fine"}>{at ? t.atCodesNote : t.codesNote}</p>
     </div>
   );
 }

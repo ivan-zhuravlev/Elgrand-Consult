@@ -12,6 +12,8 @@ use crate::part_number::PartNumber;
 pub mod cmd {
     pub const INIT_ENGINE: u8 = 0xEF;
     pub const INIT_ENGINE_1996: u8 = 0xED;
+    /// Automatic transmission ECU ([PLMS] A/T table; docs/protocol.md §9).
+    pub const INIT_AT: u8 = 0xEA;
     pub const READ_REGISTER: u8 = 0x5A;
     pub const PART_NUMBER: u8 = 0xD0;
     pub const FAULT_CODES: u8 = 0xD1;
@@ -93,9 +95,15 @@ impl<L: Link> Ecu<L> {
 
     /// Initialises the engine ECU: `EF` first, `ED` only if `EF` gets no answer (R-4, R-6).
     pub fn connect(&mut self) -> Result<u8> {
-        let order = match self.init_byte {
-            Some(b) => vec![b],
-            None => vec![cmd::INIT_ENGINE, cmd::INIT_ENGINE_1996],
+        self.connect_unit(&[cmd::INIT_ENGINE, cmd::INIT_ENGINE_1996])
+    }
+
+    /// Initialises the ECU answering one of `units`, tried in order (e.g. `[INIT_AT]`).
+    /// Once connected, the working byte is remembered and tried alone on reconnect.
+    pub fn connect_unit(&mut self, units: &[u8]) -> Result<u8> {
+        let order: Vec<u8> = match self.init_byte {
+            Some(b) if units.contains(&b) => vec![b],
+            _ => units.to_vec(),
         };
         // A previous session may have left the ECU streaming.
         self.link.write(&[cmd::STOP])?;
