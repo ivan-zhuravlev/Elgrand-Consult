@@ -1,0 +1,307 @@
+//! Read-only Consult I client. Rules R-1..R-6 refer to `docs/protocol.md`.
+
+use std::time::{Duration, Instant};
+
+use crate::codes::FaultCode;
+use crate::error::{Error, Result};
+use crate::link::Link;
+use crate::part_number::PartNumber;
+
+/// Command bytes this client sends. Writing commands (clear codes, active tests) are
+/// deliberately absent.
+pub mod cmd {
+    pub const INIT_ENGINE: u8 = 0xEF;
+    pub const INIT_ENGINE_1996: u8 = 0xED;
+    pub const READ_REGISTER: u8 = 0x5A;
+    pub const PART_NUMBER: u8 = 0xD0;
+    pub const FAULT_CODES: u8 = 0xD1;
+    pub const START: u8 = 0xF0;
+    pub const STOP: u8 = 0x30;
+    pub const FRAME_START: u8 = 0xFF;
+    pub const UNSUPPORTED: u8 = 0xFE;
+    /// Answer to [`STOP`].
+    pub const STOPPED: u8 = !STOP;
+}
+
+/// Maximum registers in one list (R-5).
+pub const MAX_REGISTERS: usize = 20;
+
+#[derive(Debug, Clone, Copy)]
+pub struct Timing {
+    /// Longest gap allowed between two bytes of one answer.
+    pub byte: Duration,
+    /// How long to wait for the init answer, per attempt.
+    pub init: Duration,
+    pub init_attempts: u32,
+    /// Silence that confirms the ECU has really stopped after `CF`.
+    pub quiet: Duration,
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Timing {
+            byte: Duration::from_millis(500),
+            init: Duration::from_millis(600),
+            init_attempts: 3,
+            quiet: Duration::from_millis(60),
+        }
+    }
+}
+
+pub struct Ecu<L: Link> {
+    link: L,
+    timing: Timing,
+    init_byte: Option<u8>,
+    dropped_frames: u64,
+}
+
+impl<L: Link> Ecu<L> {
+    pub fn new(link: L) -> Self {
+        Self::with_timing(link, Timing::default())
+    }
+
+    pub fn with_timing(link: L, timing: Timing) -> Self {
+        Ecu {
+            link,
+            timing,
+            init_byte: None,
+            dropped_frames: 0,
+        }
+    }
+
+    pub fn link(&self) -> &L {
+        &self.link
+    }
+
+    pub fn link_mut(&mut self) -> &mut L {
+        &mut self.link
+    }
+
+    pub fn into_link(self) -> L {
+        self.link
+    }
+
+    /// The init byte that worked (`EF` or `ED`), once connected.
+    pub fn init_byte(&self) -> Option<u8> {
+        self.init_byte
+    }
+
+    /// Stream frames thrown away by the frame check (R-2) since the client was created.
+    pub fn dropped_frames(&self) -> u64 {
+        self.dropped_frames
+    }
+
+    /// Initialises the engine ECU: `EF` first, `ED` only if `EF` gets no answer (R-4, R-6).
+    pub fn connect(&mut self) -> Result<u8> {
+        let order = match self.init_byte {
+            Some(b) => vec![b],
+            None => vec![cmd::INIT_ENGINE, cmd::INIT_ENGINE_1996],
+        };
+        // A previous session may have left the ECU streaming.
+        self.link.write(&[cmd::STOP])?;
+        self.settle()?;
+        for unit in order {
+            if self.init(unit)? {
+                self.init_byte = Some(unit);
+                return Ok(unit);
+            }
+        }
+        Err(Error::NoAnswer)
+    }
+
+    fn init(&mut self, unit: u8) -> Result<bool> {
+        for _ in 0..self.timing.init_attempts {
+            self.link.discard_input()?;
+            self.link.write(&[cmd::FRAME_START, cmd::FRAME_START, unit])?;
+            let deadline = Instant::now() + self.timing.init;
+            while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+                match self.link.read(left)? {
+                    Some(b) if b == !unit => {
+                        self.settle()?;
+                        return Ok(true);
+                    }
+                    Some(_) => continue,
+                    None => break,
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// Reads until the line has been silent for `quiet`, discarding everything.
+    fn settle(&mut self) -> Result<()> {
+        let deadline = Instant::now() + self.timing.byte * 4;
+        while self.link.read(self.timing.quiet)?.is_some() {
+            if Instant::now() > deadline {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Sends `30` and waits for `CF` followed by silence. Frames already on the wire are discarded.
+    pub fn stop(&mut self) -> Result<()> {
+        self.link.write(&[cmd::STOP])?;
+        self.drain_until_stopped()
+    }
+
+    fn drain_until_stopped(&mut self) -> Result<()> {
+        let deadline = Instant::now() + self.timing.byte * 4;
+        loop {
+            let b = self.read_byte("the stop answer")?;
+            // `CF` may also be a data byte, so it only counts when silence follows it.
+            if b == cmd::STOPPED && self.link.read(self.timing.quiet)?.is_none() {
+                return Ok(());
+            }
+            if Instant::now() > deadline {
+                return Err(Error::Timeout("the stop answer"));
+            }
+        }
+    }
+
+    fn read_byte(&mut self, what: &'static str) -> Result<u8> {
+        self.link.read(self.timing.byte)?.ok_or(Error::Timeout(what))
+    }
+
+    /// Writes one command unit and checks its echo (R-1).
+    fn send(&mut self, unit: &[u8]) -> Result<()> {
+        self.link.write(unit)?;
+        for (i, &sent) in unit.iter().enumerate() {
+            // The command byte is echoed inverted, its argument as is.
+            let expected = if i == 0 { !sent } else { sent };
+            let got = self.read_byte("an echo")?;
+            if got == cmd::UNSUPPORTED && unit[0] == cmd::READ_REGISTER {
+                // Swallow the rest of the rejection, then leave the ECU idle.
+                self.settle()?;
+                return Err(Error::Unsupported(unit[1]));
+            }
+            if got != expected {
+                self.settle()?;
+                return Err(Error::Echo { sent, expected, got });
+            }
+        }
+        Ok(())
+    }
+
+    /// The answer to a single-shot command (`D0`, `D1`). The ECU repeats it, so it is accepted only
+    /// when two consecutive frames are identical (R-3); otherwise the command is sent once more.
+    fn single(&mut self, command: u8, what: &'static str) -> Result<Vec<u8>> {
+        for _ in 0..2 {
+            self.send(&[command])?;
+            self.link.write(&[cmd::START])?;
+            let first = self.read_frame()?;
+            let same = self.read_byte(what)? == cmd::FRAME_START
+                && self.read_byte(what)? as usize == first.len()
+                && (0..first.len())
+                    .map(|_| self.read_byte(what))
+                    .collect::<Result<Vec<u8>>>()?
+                    == first;
+            if self.stop().is_err() {
+                self.settle()?;
+            }
+            if same {
+                return Ok(first);
+            }
+        }
+        Err(Error::Integrity(what))
+    }
+
+    /// Reads `FF len data…` from the current position.
+    fn read_frame(&mut self) -> Result<Vec<u8>> {
+        loop {
+            if self.read_byte("a frame")? == cmd::FRAME_START {
+                break;
+            }
+        }
+        let len = self.read_byte("a frame length")? as usize;
+        (0..len).map(|_| self.read_byte("frame data")).collect()
+    }
+
+    pub fn part_number(&mut self) -> Result<PartNumber> {
+        Ok(PartNumber::from_frame(
+            self.single(cmd::PART_NUMBER, "the part number request")?,
+        ))
+    }
+
+    pub fn fault_codes(&mut self) -> Result<Vec<FaultCode>> {
+        Ok(FaultCode::from_frame(
+            &self.single(cmd::FAULT_CODES, "the fault code request")?,
+        ))
+    }
+
+    /// Whether the ECU has `reg`: asks for it alone and reads one frame.
+    pub fn supports(&mut self, reg: u8) -> Result<bool> {
+        match self.stream(&[reg]) {
+            Ok(mut s) => {
+                s.next_frame()?;
+                s.stop()?;
+                Ok(true)
+            }
+            Err(Error::Unsupported(_)) => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Starts streaming `regs` (at most [`MAX_REGISTERS`]). Stop with [`Stream::stop`].
+    pub fn stream(&mut self, regs: &[u8]) -> Result<Stream<'_, L>> {
+        assert!(
+            !regs.is_empty() && regs.len() <= MAX_REGISTERS,
+            "1..={MAX_REGISTERS} registers"
+        );
+        for &reg in regs {
+            self.send(&[cmd::READ_REGISTER, reg])?;
+        }
+        self.link.write(&[cmd::START])?;
+        Ok(Stream {
+            ecu: self,
+            len: regs.len(),
+            in_sync: false,
+        })
+    }
+}
+
+/// An active register stream. Frames come out only after their end has been confirmed (R-2).
+pub struct Stream<'a, L: Link> {
+    ecu: &'a mut Ecu<L>,
+    len: usize,
+    /// `FF len` of the next frame has already been read.
+    in_sync: bool,
+}
+
+impl<L: Link> Stream<'_, L> {
+    /// The next confirmed frame: one byte per requested register, in request order.
+    pub fn next_frame(&mut self) -> Result<Vec<u8>> {
+        loop {
+            if !self.in_sync {
+                self.sync()?;
+            }
+            let data: Vec<u8> = (0..self.len)
+                .map(|_| self.ecu.read_byte("frame data"))
+                .collect::<Result<_>>()?;
+            let next = self.ecu.read_byte("the next frame")?;
+            if next == cmd::FRAME_START && self.ecu.read_byte("the next frame")? as usize == self.len {
+                self.in_sync = true;
+                return Ok(data);
+            }
+            self.ecu.dropped_frames += 1;
+            self.in_sync = false;
+        }
+    }
+
+    /// Finds `FF len`. A data byte `FF` can fool it once; the boundary check then drops that frame.
+    fn sync(&mut self) -> Result<()> {
+        let mut prev = self.ecu.read_byte("a frame")?;
+        loop {
+            let b = self.ecu.read_byte("a frame")?;
+            if prev == cmd::FRAME_START && b as usize == self.len {
+                self.in_sync = true;
+                return Ok(());
+            }
+            prev = b;
+        }
+    }
+
+    pub fn stop(self) -> Result<()> {
+        self.ecu.stop()
+    }
+}

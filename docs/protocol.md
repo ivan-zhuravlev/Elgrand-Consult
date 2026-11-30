@@ -1,0 +1,126 @@
+# Consult I — protocol notes
+
+This is the working specification for Elgrand Consult. Every fact has a source; anything not
+confirmed is marked **unconfirmed** together with the way to check it.
+
+Sources:
+
+- **[NTE]** "Consult protocol", Nissan Technical eGroup, issue 5 (public, widely mirrored).
+- **[PLMS]** PLMS Developments, "DIY Consult": protocol summary and generic ECU register table
+  (public; the same table is reproduced on the RealDash forum, thread 921).
+- **[E50]** Our own sessions on Nissan Elgrand E50 1999, VG33E, ECU 23710-VE460, 2026-11-30
+  (`fixtures/e50/`).
+
+## 1. Physical link
+
+| Item | Value | Source |
+|---|---|---|
+| Connector | 14-pin grey Consult socket | [NTE] |
+| Cable | USB FTDI FT232R (0403:6001), shows up as a COM port | [E50] |
+| Serial | 9600 baud, 8 data bits, no parity, 1 stop bit | [NTE] |
+| Integrity | none: no checksum on any frame | [NTE] |
+
+## 2. Commands
+
+Only read commands are implemented. Writing commands (clearing codes, active tests) are listed for
+completeness and are **not** sent by this application.
+
+| Bytes | Meaning | Echo / answer | Source |
+|---|---|---|---|
+| `FF FF EF` | Initialise the engine ECU | `10` (bitwise NOT of `EF`) | [NTE], [E50] |
+| `FF FF ED` | Initialise a 1996+ engine ECU (fallback) | `12` | [NTE] |
+| `5A rr` | Add register `rr` to the read list | `A5 rr`; `FE` if `rr` is not supported | [NTE], [E50] |
+| `D0` | ECU part number | `2F`, then frames | [NTE], [E50] |
+| `D1` | Stored fault codes | `2E`, then frames | [NTE], [E50] |
+| `F0` | End of a command list: start sending frames | frames `FF len data…` | [NTE] |
+| `30` | Stop sending frames | `CF` | [NTE], [E50] |
+| `C1` | Clear fault codes | — | [NTE] — *not used* |
+| `0A …` | Active tests (actuators) | — | [NTE] — *not used* |
+
+Every command byte is echoed as its bitwise NOT; a register byte is echoed as itself.
+
+A frame is `FF`, a length byte, then `length` data bytes. Frames repeat until `30` is sent. The
+answer to `30` is `CF`, but frames already on the wire may arrive before it.
+
+## 3. Our rules on top of the protocol
+
+These come from failures seen on the E50 and are part of the specification.
+
+| ID | Rule | Why |
+|---|---|---|
+| R-1 | Write a register list one `5A rr` pair at a time and check that pair's echo before the next. | [E50]: the ECU lost a byte after ~18 bytes of a 40-byte burst; the echo broke with "unexpected echo". Written pair by pair, the same list works. |
+| R-2 | Accept a stream frame only when its end is confirmed: the next bytes are `FF` with the same length, or `CF`. Otherwise drop it and count it. | No checksum. One lost byte shifts the frame: coolant `0x87` (85 °C) was read as `0xFF` (205 °C). Data bytes can be `FF`, so `FF` alone proves nothing. |
+| R-3 | Single-shot answers (`D0`, `D1`) repeat until `30`; one is accepted only when two consecutive frames are identical. Otherwise the command is sent once more, then reported as a link error. Only read commands are ever retried. | Same as R-2; here the expected length is not known in advance, so a lost length byte can land on a false boundary. |
+| R-4 | Try `FF FF EF` first; only if there is no answer, try `FF FF ED`. Remember which one worked. | The E50 answers `EF` ([E50]); some 1996+ ECUs answer only `ED` ([NTE]). |
+| R-5 | At most 20 registers in one list; longer lists are split into pages. | Conservative limit for one frame. *Unconfirmed* whether the E50 accepts more. |
+| R-6 | Before init, send `30` and discard input, in case the ECU is still streaming from a previous session. | Leftover frames would be read as an echo. |
+
+## 4. Part number (`D0`)
+
+The E50 answers a 22-byte frame. The last five bytes are the ASCII suffix of the Nissan part number
+`23710-xxxxx` ([NTE]; [E50]: `VE460`). The meaning of the other bytes is **unconfirmed**; they are
+shown as hex.
+
+## 5. Fault codes (`D1`)
+
+The answer is a list of pairs: code byte, number of engine starts since the code was last seen
+([NTE]). The code byte is read as two hex digits: `0x21` is code 21. Code `55` means "no
+malfunction".
+
+[E50], 2026-11-30: code **21**, 9 starts ago; code **34**, 1 start ago. Not cleared on purpose.
+
+## 6. Engine registers
+
+Generic table from [PLMS]. "E50" is what our recordings say about the register; "—" means not seen
+yet. The ECU can answer `FE` for registers it does not have.
+
+| Reg | Name | Conversion [PLMS] | E50 |
+|---|---|---|---|
+| 00,01 | Engine speed (CAS position) | (MSB·256+LSB) × 12.5 rpm | 760 rpm warm idle, 0 key-on: plausible |
+| 02,03 | Engine speed (CAS reference) | (MSB·256+LSB) × 8 rpm | — |
+| 04,05 | MAF voltage, bank 1 | (MSB·256+LSB) × 5 mV | 1.36 V idle, 0.29 V key-on: plausible |
+| 06,07 | MAF voltage, bank 2 | (MSB·256+LSB) × 5 mV | — |
+| 08 | Coolant temperature | x − 50 °C | 68–70 °C: plausible |
+| 09 | Front O2 voltage, bank 1 (PLMS: "LH") | x × 10 mV | switches 0.06–0.81 V at idle |
+| 0A | Front O2 voltage, bank 2 (PLMS: "RH") | x × 10 mV | flat 0.29–0.33 V at idle — see §8 |
+| 0B | Vehicle speed | x × 2 km/h | 0 standing |
+| 0C | Battery voltage | x × 80 mV | 13.9 V idle, 11.0–11.5 V key-on: plausible, **unconfirmed** (multimeter) |
+| 0D | Throttle position sensor | x × 20 mV | 0.46 → 3.56 V over a pedal sweep: **confirmed** |
+| 11 | Intake air temperature | x − 50 °C | — |
+| 13 | Switch bits 1 | bits | bit 0 follows a closed throttle: **confirmed**; bit 2 park/neutral: plausible |
+| 14,15 | Injection time, bank 1 | (MSB·256+LSB) / 100 ms | 3.84 ms idle |
+| 16 | Ignition timing | 110 − x ° BTDC | raw 53–59 at idle → 51–57°: **not plausible**. Shown raw until a timing-light check. |
+| 17 | Idle air valve (AAC) | x / 2 % | 16.5 % idle |
+| 1A | Air/fuel alpha, bank 1 | x % | moves around 100 |
+| 1B | Air/fuel alpha, bank 2 | x % | fixed at 100 |
+| 1C | Alpha self-learn, bank 1 | x % | 96 |
+| 1D | Alpha self-learn, bank 2 | x % | 104 |
+| 1E | Switch bits 2 | bits | bit 6 fuel pump relay: plausible |
+| 1F | Switch bits 3 | bits | — |
+| 21 | Fuel-control monitor bits | bits | bit 6 ("bank 2 lean" per [PLMS]) constantly set |
+| 22,23 | Injection time, bank 2 | (MSB·256+LSB) / 100 ms | 4.17 ms idle |
+
+Registers the E50 answers that are not in the generic table: `3B`, `3D`–`40`, `43`–`47`. They are
+recorded raw; their meaning is **unknown**.
+
+Bit names inside `13`, `1E`, `1F`, `21` beyond the ones above are **unconfirmed** for the E50 and
+are shown as "bit n".
+
+## 7. Streaming plan
+
+The E50 set has more registers than fit in one list (R-5). Re-sending a list costs ~0.4 s because of
+R-1, so lists are not rotated every frame:
+
+- the *fast* list (≤ 20 registers: the values watched live) streams for 5 s;
+- then every other list gets 3 frames;
+- repeat.
+
+## 8. Open questions
+
+| Question | How to check |
+|---|---|
+| Ignition timing formula (register 16) | Timing light at warm idle; compare with the raw value. |
+| Battery formula (register 0C) | Multimeter on the battery at the same moment. |
+| Bank 2 front O2 flat at ~0.3 V | Record again at full temperature (> 80 °C) and at 2500 rpm. Which side of the engine is bank 2 is **unconfirmed**: PLMS calls 0A "RH", Nissan manuals usually put bank 2 on the left. Check against the E50 service manual before touching connectors. |
+| Undocumented registers 3B, 3D–40, 43–47 | Record while changing one thing at a time (A/C, lights, gear, warm-up). |
+| E50 reference values | E50 / VG33E service manual. Until then no norms are shown. |
