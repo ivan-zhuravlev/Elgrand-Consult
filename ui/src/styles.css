@@ -1761,3 +1761,60 @@ table.pins td.num {
 .ecu-card .unverified {
   margin: 8px 0 0;
 }
+
+/* Comparing recordings */
+
+.compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--paper-2);
+}
+
+.compare-bar .align {
+  display: flex;
+  gap: 6px;
+}
+
+.cmp-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+  font-weight: 600;
+}
+
+.sw {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+}
+
+.sw.a {
+  background: var(--navy);
+}
+
+.sw.b {
+  background: var(--red);
+}
+
+.lane-label .cmp {
+  color: var(--red);
+}
+
+.cmp-table {
+  margin-top: 18px;
+  max-width: 760px;
+}
+
+.cmp-table td.num {
+  text-align: right;
+}
+
+.cmp-table td.diff {
+  color: var(--red);
+  font-weight: 600;
+}

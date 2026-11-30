@@ -42,7 +42,7 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 | **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages |
 | **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light, battery against a multimeter, compression |
-| **Recordings** | Every drive is saved automatically; marks on the way; charts, CSV export, playback in the simulator |
+| **Recordings** | Every drive is saved automatically; marks on the way; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
 | **Report** | An A4 sheet with codes, checks, charts and notes — print or PDF for a workshop |
 | **Reference** | Service specs, self-diagnosis without a scanner (CHK–IGN jumper), all ECU terminals, codes for VG33E / QD32ETi / ABS |
 | **Languages** | Русский, English, 日本語 |

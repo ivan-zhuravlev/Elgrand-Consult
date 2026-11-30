@@ -114,12 +114,20 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // A 4-minute warm-up: coolant rising, a rev to 2500 rpm with a mark, idle again.
 function mockRecording(file: string): LoadedRecording {
+  // The 17-21 recording plays the part of "after repair": rev earlier, bank 2 O2 switching.
+  const after = file.includes("17-21");
+  const revFrom = after ? 50 : 120;
   const ids = [...FAST, ...SLOW];
   const series = ids.map((id) => ({ id, unit: UNITS[id] ?? "raw", t: [] as number[], v: [] as number[] }));
-  for (let ms = 0; ms <= 240_000; ms += 100) {
+  const total = after ? 95_000 : 240_000;
+  for (let ms = 0; ms <= total; ms += 100) {
     const t = ms / 1000;
     const v = values(t);
-    const rev = t > 120 && t < 150 ? Math.min(1, (t - 120) / 4, (150 - t) / 4) : 0;
+    const rev = t > revFrom && t < revFrom + 30 ? Math.min(1, (t - revFrom) / 4, (revFrom + 30 - t) / 4) : 0;
+    if (after) {
+      v.o2_b2 = Math.round((0.44 + 0.36 * Math.sign(Math.sin(t * 1.9 + 1))) * 100) / 100;
+      v.alpha_b2 = 100 + Math.round(3 * Math.sin(t * 1.9));
+    }
     v.rpm = 12.5 * Math.round((v.rpm + rev * 1750) / 12.5);
     v.maf_b1 = Math.round((v.maf_b1 + rev * 0.9) * 200) / 200;
     v.tps = Math.round((0.46 + rev * 0.5) * 50) / 50;
@@ -140,12 +148,14 @@ function mockRecording(file: string): LoadedRecording {
     vehicle: "Nissan Elgrand E50",
     engine: "VG33E",
     partNumber: "23710-VE460",
-    durationMs: 240_000,
+    durationMs: total,
     dropped: 2,
     cutOff: false,
     skippedLines: 0,
     series,
-    marks: [{ t: 121_000, text: "2500 об/мин" }, { t: 152_000, text: "снова ХХ" }],
+    marks: after
+      ? [{ t: 51_000, text: "2500 об/мин" }]
+      : [{ t: 121_000, text: "2500 об/мин" }, { t: 152_000, text: "снова ХХ" }],
     codes: [{ t: 200_000, codes: [{ code: "21", starts: 9 }, { code: "34", starts: 1 }] }],
   };
 }

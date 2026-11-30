@@ -8,14 +8,25 @@ import { clock, formatValue } from "./format";
 
 export interface Lane {
   series: Series;
+  /// A second recording on the same lane (comparison), already shifted in time.
+  compare?: Series;
   name: string;
   unit: string;
+}
+
+function visible(series: Series | undefined, t0: number, t1: number) {
+  if (!series || series.t.length === 0) return null;
+  const i0 = Math.max(0, before(series.t, t0));
+  const i1 = Math.min(series.t.length - 1, before(series.t, t1) + 1);
+  return i1 >= i0 ? { i0, i1 } : null;
 }
 
 interface Props {
   lanes: Lane[];
   durationMs: number;
   marks: { t: number; text: string }[];
+  /// Marks of the compared recording, already shifted.
+  compareMarks?: { t: number; text: string }[];
   codeTimes: number[];
   view: [number, number];
   onView(v: [number, number]): void;
@@ -48,7 +59,7 @@ function niceStep(spanMs: number, px: number): number {
   return steps.find((s) => s >= target) ?? 3_600_000;
 }
 
-export function Chart({ lanes, durationMs, marks, codeTimes, view, onView, print }: Props) {
+export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, view, onView, print }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(800);
@@ -82,18 +93,21 @@ export function Chart({ lanes, durationMs, marks, codeTimes, view, onView, print
   // Visible ranges per lane, computed once per view.
   const ranges = useMemo(
     () =>
-      lanes.map(({ series }) => {
-        const i0 = Math.max(0, before(series.t, t0));
-        const i1 = Math.min(series.t.length - 1, before(series.t, t1) + 1);
+      lanes.map(({ series, compare }) => {
+        const a = visible(series, t0, t1);
+        const b = visible(compare, t0, t1);
         let lo = Infinity, hi = -Infinity;
-        for (let i = i0; i <= i1; i++) {
-          lo = Math.min(lo, series.v[i]);
-          hi = Math.max(hi, series.v[i]);
+        for (const [s, r] of [[series, a], [compare, b]] as const) {
+          if (!s || !r) continue;
+          for (let i = r.i0; i <= r.i1; i++) {
+            lo = Math.min(lo, s.v[i]);
+            hi = Math.max(hi, s.v[i]);
+          }
         }
         if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
         if (hi - lo < 1e-9) [lo, hi] = [lo - 1, hi + 1];
         const pad = (hi - lo) * 0.1;
-        return { i0, i1, lo: lo - pad, hi: hi + pad };
+        return { a, b, lo: lo - pad, hi: hi + pad };
       }),
     [lanes, t0, t1],
   );
@@ -139,41 +153,46 @@ export function Chart({ lanes, durationMs, marks, codeTimes, view, onView, print
       g.stroke();
       const yOf = (v: number) => y0 + 8 + (1 - (v - r.lo) / (r.hi - r.lo)) * (LANE_H - 16);
 
-      g.strokeStyle = navy;
-      g.lineWidth = 1.6;
-      g.lineJoin = "round";
-      g.beginPath();
-      const n = r.i1 - r.i0 + 1;
-      if (n > width * 2) {
-        // Min/max per pixel column.
-        let col = -1, mn = 0, mx = 0;
-        for (let i = r.i0; i <= r.i1; i++) {
-          const x = Math.floor(xOf(series.t[i]));
-          const v = series.v[i];
-          if (x !== col) {
-            if (col >= 0) {
-              g.lineTo(col, yOf(mx));
-              g.lineTo(col, yOf(mn));
-            } else g.moveTo(x, yOf(v));
-            col = x;
-            mn = mx = v;
-          } else {
-            mn = Math.min(mn, v);
-            mx = Math.max(mx, v);
+      const plot = (series: Series, r: { i0: number; i1: number } | null, color: string, widthPx: number) => {
+        if (!r) return;
+        g.strokeStyle = color;
+        g.lineWidth = widthPx;
+        g.lineJoin = "round";
+        g.beginPath();
+        const n = r.i1 - r.i0 + 1;
+        if (n > width * 2) {
+          // Min/max per pixel column.
+          let col = -1, mn = 0, mx = 0;
+          for (let i = r.i0; i <= r.i1; i++) {
+            const x = Math.floor(xOf(series.t[i]));
+            const v = series.v[i];
+            if (x !== col) {
+              if (col >= 0) {
+                g.lineTo(col, yOf(mx));
+                g.lineTo(col, yOf(mn));
+              } else g.moveTo(x, yOf(v));
+              col = x;
+              mn = mx = v;
+            } else {
+              mn = Math.min(mn, v);
+              mx = Math.max(mx, v);
+            }
+          }
+          if (col >= 0) {
+            g.lineTo(col, yOf(mx));
+            g.lineTo(col, yOf(mn));
+          }
+        } else {
+          for (let i = r.i0; i <= r.i1; i++) {
+            const x = xOf(series.t[i]), y = yOf(series.v[i]);
+            if (i === r.i0) g.moveTo(x, y);
+            else g.lineTo(x, y);
           }
         }
-        if (col >= 0) {
-          g.lineTo(col, yOf(mx));
-          g.lineTo(col, yOf(mn));
-        }
-      } else {
-        for (let i = r.i0; i <= r.i1; i++) {
-          const x = xOf(series.t[i]), y = yOf(series.v[i]);
-          if (i === r.i0) g.moveTo(x, y);
-          else g.lineTo(x, y);
-        }
-      }
-      g.stroke();
+        g.stroke();
+      };
+      if (lanes[k].compare) plot(lanes[k].compare as Series, r.b, red, 1.3);
+      plot(series, r.a, navy, 1.6);
       g.lineWidth = 1;
     });
 
@@ -188,6 +207,17 @@ export function Chart({ lanes, durationMs, marks, codeTimes, view, onView, print
       g.lineTo(x, height - AXIS_H);
       g.stroke();
     }
+    g.setLineDash([2, 5]);
+    g.globalAlpha = 0.6;
+    for (const m of compareMarks) {
+      const x = Math.round(xOf(m.t)) + 0.5;
+      if (x < 0 || x > width) continue;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, height - AXIS_H);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
     g.setLineDash([]);
     g.fillStyle = red;
     for (const t of codeTimes) {
@@ -208,7 +238,7 @@ export function Chart({ lanes, durationMs, marks, codeTimes, view, onView, print
       g.lineTo(x, height - AXIS_H);
       g.stroke();
     }
-  }, [lanes, ranges, width, height, t0, t1, hover, marks, codeTimes, xOf, print]);
+  }, [lanes, ranges, width, height, t0, t1, hover, marks, compareMarks, codeTimes, xOf, print]);
 
   // Wheel zoom needs a non-passive listener.
   useEffect(() => {
@@ -247,15 +277,23 @@ export function Chart({ lanes, durationMs, marks, codeTimes, view, onView, print
         }}
         onDoubleClick={() => onView(clamp(0, durationMs))}
       />
-      {lanes.map(({ series, name, unit }, k) => {
-        const i = hoverT === null ? series.t.length - 1 : before(series.t, hoverT);
-        const v = i >= 0 ? series.v[i] : undefined;
+      {lanes.map(({ series, compare, name, unit }, k) => {
+        const at = (s: Series | undefined) => {
+          if (!s || s.t.length === 0) return undefined;
+          const i = hoverT === null ? s.t.length - 1 : before(s.t, hoverT);
+          return i >= 0 ? s.v[i] : undefined;
+        };
         return (
           <div key={series.id} className="lane-label" style={{ top: k * LANE_H + 6 }}>
             <span>{name}</span>
             <b className="num">
-              {formatValue(series.id, v)} <small>{unit}</small>
+              {formatValue(series.id, at(series))} <small>{unit}</small>
             </b>
+            {compare && (
+              <b className="num cmp">
+                {formatValue(series.id, at(compare))} <small>{unit}</small>
+              </b>
+            )}
           </div>
         );
       })}

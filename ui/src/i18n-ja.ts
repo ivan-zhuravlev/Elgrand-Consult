@@ -36,6 +36,7 @@ export const ja: Dict = {
   refValues: "値",
   refPage: "頁",
   whatToCheck: "点検箇所",
+  cmp: { with: "比較する記録", none: "比較なし", offset: "B のずらし（秒）", alignBy: "マークで位置合わせ", table: "A と B の平均値", window: "表示範囲" },
   unitLabel: "コントロールユニット",
   units2: { engine: "エンジン", at: "A/T" },
   atCodesNote: "A/T のコードはユニットが送る値のまま表示します。A/T ECU の CONSULT 応答の符号化は公開されていません。POWER 表示灯の点滅による判定は「資料」（195頁）にあります。",

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { asUiError, backend, inTauri, type LoadedRecording, type RecordingInfo, type UiError } from "./api";
 import { Chart, type Lane } from "./Chart";
-import { clock } from "./format";
+import { clock, formatValue } from "./format";
 import { paramName, type Dict } from "./i18n";
 
 interface Props {
@@ -36,6 +36,38 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
   const [view, setView] = useState<[number, number]>([0, 1]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [cmpFile, setCmpFile] = useState("");
+  const [cmp, setCmp] = useState<LoadedRecording | null>(null);
+  const [offsetMs, setOffsetMs] = useState(0);
+  const [markA, setMarkA] = useState("");
+  const [markB, setMarkB] = useState("");
+
+  useEffect(() => {
+    setCmp(null);
+    setOffsetMs(0);
+    setMarkA("");
+    setMarkB("");
+    if (!cmpFile) return;
+    let alive = true;
+    backend.loadRecording(cmpFile).then(
+      (r) => alive && setCmp(r),
+      (e) => onError(asUiError(e)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [cmpFile]);
+
+  // Align the compared recording so that its chosen mark falls on the chosen mark of this one.
+  useEffect(() => {
+    if (!rec || !cmp || markA === "" || markB === "") return;
+    setOffsetMs(rec.marks[Number(markA)].t - cmp.marks[Number(markB)].t);
+  }, [markA, markB]);
+
+  const shifted = useMemo(
+    () => cmp?.series.map((s) => ({ ...s, t: s.t.map((x) => x + offsetMs) })) ?? [],
+    [cmp, offsetMs],
+  );
 
   const refresh = async () => {
     try {
@@ -74,9 +106,35 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
       chosen
         .map((id) => available.find((s) => s.id === id))
         .filter((s): s is NonNullable<typeof s> => !!s)
-        .map((s) => ({ series: s, name: paramName(t, s.id), unit: s.unit === "raw" || s.unit === "bits" ? "" : (t.units[s.unit] ?? s.unit) })),
-    [chosen, available, t],
+        .map((s) => ({
+          series: s,
+          compare: shifted.find((c) => c.id === s.id && c.t.length > 0),
+          name: paramName(t, s.id),
+          unit: s.unit === "raw" || s.unit === "bits" ? "" : (t.units[s.unit] ?? s.unit),
+        })),
+    [chosen, available, t, shifted],
   );
+
+  // Means over the visible window, for params present in both recordings.
+  const comparison = useMemo(() => {
+    if (!cmp) return [];
+    const mean = (s: { t: number[]; v: number[] }) => {
+      let sum = 0, n = 0;
+      for (let i = 0; i < s.t.length; i++)
+        if (s.t[i] >= view[0] && s.t[i] <= view[1]) {
+          sum += s.v[i];
+          n++;
+        }
+      return n ? sum / n : undefined;
+    };
+    return available
+      .filter((a) => a.unit !== "bits")
+      .map((a) => {
+        const b = shifted.find((c) => c.id === a.id && c.t.length > 0);
+        return { id: a.id, unit: a.unit, a: mean(a), b: b ? mean(b) : undefined };
+      })
+      .filter((r) => r.a !== undefined && r.b !== undefined);
+  }, [cmp, available, shifted, view]);
 
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
 
@@ -199,15 +257,112 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
               ))}
             </div>
 
+            <div className="compare-bar">
+              <label className="field">
+                <span>{t.cmp.with}</span>
+                <select value={cmpFile} onChange={(e) => setCmpFile(e.target.value)}>
+                  <option value="">{t.cmp.none}</option>
+                  {(list ?? [])
+                    .filter((r) => r.file !== rec.file)
+                    .map((r) => (
+                      <option key={r.file} value={r.file}>
+                        {r.file.replace(/\.ecrec$/, "")}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {cmp && (
+                <>
+                  <label className="field">
+                    <span>{t.cmp.offset}</span>
+                    <input
+                      className="deg"
+                      type="number"
+                      step="0.5"
+                      value={(offsetMs / 1000).toString()}
+                      onChange={(e) => setOffsetMs(Math.round(parseFloat(e.target.value || "0") * 1000))}
+                    />
+                  </label>
+                  {rec.marks.length > 0 && cmp.marks.length > 0 && (
+                    <label className="field">
+                      <span>{t.cmp.alignBy}</span>
+                      <div className="align">
+                        <select value={markA} onChange={(e) => setMarkA(e.target.value)}>
+                          <option value="">A…</option>
+                          {rec.marks.map((m, i) => (
+                            <option key={i} value={i}>
+                              A {clock(m.t)} {m.text}
+                            </option>
+                          ))}
+                        </select>
+                        <select value={markB} onChange={(e) => setMarkB(e.target.value)}>
+                          <option value="">B…</option>
+                          {cmp.marks.map((m, i) => (
+                            <option key={i} value={i}>
+                              B {clock(m.t)} {m.text}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </label>
+                  )}
+                  <span className="cmp-legend">
+                    <i className="sw a" /> A <i className="sw b" /> B
+                  </span>
+                </>
+              )}
+            </div>
+
             <Chart
               lanes={lanes}
-              durationMs={rec.durationMs}
+              durationMs={Math.max(rec.durationMs, cmp ? cmp.durationMs + offsetMs : 0)}
+              compareMarks={cmp?.marks.map((m) => ({ ...m, t: m.t + offsetMs }))}
               marks={rec.marks}
               codeTimes={rec.codes.map((c) => c.t)}
               view={view}
               onView={setView}
             />
             <p className="fine">{t.chartHint}</p>
+
+            {cmp && comparison.length > 0 && (
+              <section className="cmp-table">
+                <h3 className="band-title">
+                  <span>{t.cmp.table}</span>
+                  <small>
+                    {t.cmp.window} {clock(view[0])}–{clock(view[1])}
+                  </small>
+                </h3>
+                <table className="sheet-table">
+                  <thead>
+                    <tr>
+                      <th>{t.report.param}</th>
+                      <th>A</th>
+                      <th>B</th>
+                      <th>B − A</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparison.map((r) => {
+                      const d = (r.b as number) - (r.a as number);
+                      const unit = r.unit === "raw" ? t.raw : (t.units[r.unit] ?? r.unit);
+                      return (
+                        <tr key={r.id}>
+                          <td>
+                            {paramName(t, r.id)} <small>{unit}</small>
+                          </td>
+                          <td className="num">{formatValue(r.id, r.a)}</td>
+                          <td className="num">{formatValue(r.id, r.b)}</td>
+                          <td className={Math.abs(d) > 1e-9 ? "num diff" : "num"}>
+                            {d > 0 ? "+" : ""}
+                            {formatValue(r.id, d)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </section>
+            )}
 
             {(rec.marks.length > 0 || rec.codes.length > 0) && (
               <div className="rec-events">
