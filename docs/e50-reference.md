@@ -20,6 +20,15 @@ for comparison and does not judge them.
 
 Fuel pressure (p. 140): 0.25 MPa at idle, 0.29 MPa with the regulator vacuum hose off.
 
+Other service data used by the app's reference page and checks:
+
+| Item | Spec | Page |
+|---|---|---|
+| Compression | 1.20 MPa (12.2 kgf/cm²) at 300 rpm; limit 0.90 MPa; max difference 0.10 MPa. The manual says to read cranking rpm with CONSULT | 9 |
+| Spark plug gap | 1.0–1.1 mm | 9 |
+| Thermostat | opens at 82 °C; valve lift over 8 mm at 95 °C | 111 |
+| Mixture feedback (mode 2) | warm engine at 2000 rpm: the CHECK lamp (O2 lean/rich) flashes at least 5 times in 10 s | 139 |
+
 ## ECU terminal voltages (pp. 141–144)
 
 | Terminal | Signal | Key on | Idle | ≈2000 rpm | Consult param |
@@ -79,3 +88,16 @@ So register 0A is **probably** the right-hand sensor (terminal 29), but this is 
    the sensor lights the 4WD warning and stores a code (p. 139) — the app does not clear codes; the
    manual's procedure is CHK–IGN on the diagnostic connector (p. 138).
 5. **Battery**: multimeter on the battery while the app shows `battery`.
+
+## What the app does with this
+
+| Feature | Where | Pages |
+|---|---|---|
+| Reference values on live data tiles, judged for idle speed and O2 switching | Live data | 138, 142 |
+| Lean→rich swing counter on O2 tiles (the Consult version of the mode-2 lamp test) | Live data | 139 |
+| Fault codes with detection conditions, CHECK lamp behaviour, and "what to check": ECU terminals with expected voltages and the live params for that code | Fault codes | 138, 140–144 |
+| Guided checks: idle speed, mixture feedback at 2000 rpm, throttle sensor sweep, base timing with a timing light (saves raw ↔ degrees points), battery against a multimeter, which O2 register is which side, compression with Consult as tachometer | Checks | 9, 138–144 |
+| Service specs, self-diagnosis without a scanner (CHK–IGN), ECU terminal table with search | Reference | 9, 111, 136–144 |
+
+Check results go to `Documents\Elgrand Consult\Проверки.jsonl` (one JSON object per line) and, while
+recording, also into the recording as a mark.

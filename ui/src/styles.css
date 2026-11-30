@@ -1242,3 +1242,261 @@ select:focus {
   font-size: 13px;
   color: var(--ink);
 }
+
+/* Reference */
+
+.reference {
+  max-width: 1180px;
+}
+
+.ref-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  margin: 12px 0 28px;
+}
+
+table.specs td {
+  font-size: 13px;
+}
+
+table.specs td.num {
+  text-align: left;
+  font-size: 14px;
+}
+
+td.page,
+table.pins td.num:last-child {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.selfdiag {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.pin-search {
+  width: min(420px, 100%);
+  margin-bottom: 10px;
+}
+
+table.pins th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-bottom: 2px solid var(--navy);
+}
+
+table.pins td {
+  font-size: 13px;
+  vertical-align: top;
+}
+
+.pin-no {
+  font-weight: 600;
+  color: var(--navy);
+  white-space: nowrap;
+}
+
+.pin-params {
+  display: block;
+  color: var(--navy);
+  font-size: 11px;
+}
+
+/* Codes: what to check */
+
+.code {
+  align-items: flex-start;
+}
+
+.code-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.code-list {
+  max-width: 980px;
+}
+
+.code-check {
+  margin-top: 10px;
+}
+
+.code-check summary {
+  cursor: pointer;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.code-live {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.swings {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.swings b {
+  color: var(--ink);
+}
+
+/* Guided checks */
+
+.checks {
+  display: grid;
+  gap: 10px;
+  max-width: 980px;
+}
+
+.check-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+}
+
+.check-card.open {
+  border-left-color: var(--navy);
+}
+
+.check-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 16px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.check-head small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.check-body {
+  padding: 0 16px 14px;
+}
+
+.conds {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.cond {
+  position: relative;
+  padding-left: 24px;
+  color: var(--muted);
+}
+
+.cond::before {
+  content: "○";
+  position: absolute;
+  left: 4px;
+}
+
+.cond.ok {
+  color: var(--ink);
+}
+
+.cond.ok::before {
+  content: "●";
+  color: var(--navy);
+}
+
+.step {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.check-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.readout b {
+  font-size: 17px;
+}
+
+.readout b.big {
+  font-size: 30px;
+}
+
+.verdict {
+  padding: 1px 8px;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.verdict.ok {
+  background: var(--navy);
+  color: var(--paper);
+}
+
+.verdict.bad {
+  background: var(--red);
+  color: var(--paper);
+}
+
+input.deg {
+  width: 130px;
+}
+
+.cyl {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cyl label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cyl input {
+  width: 80px;
+}
+
+.cyl input.low {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.saved-list {
+  margin: 6px 0 0;
+}
+
+@media (max-width: 1100px) {
+  .ref-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+table.pins td.num {
+  text-align: left;
+  font-size: 13px;
+}

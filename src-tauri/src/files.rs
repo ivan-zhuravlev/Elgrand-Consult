@@ -20,7 +20,8 @@ pub fn app_dir(app: &AppHandle, sub: &str) -> CmdResult<PathBuf> {
         .path()
         .document_dir()
         .map_err(|e| ui_error("files", e.to_string()))?;
-    let dir = docs.join("Elgrand Consult").join(sub);
+    let base = docs.join("Elgrand Consult");
+    let dir = if sub.is_empty() { base } else { base.join(sub) };
     fs::create_dir_all(&dir).map_err(|e| ui_error("files", format!("{}: {e}", dir.display())))?;
     Ok(dir)
 }
@@ -231,4 +232,31 @@ pub async fn open_folder(app: AppHandle, which: String) -> CmdResult<()> {
 /// The recording as simulator input.
 pub fn simulator_source(app: &AppHandle, file: &str) -> CmdResult<Session> {
     read_session(app, file)
+}
+
+pub const CHECKS_FILE: &str = "Проверки.jsonl";
+
+/// Appends a guided check result to `Documents\Elgrand Consult\Проверки.jsonl`.
+pub fn append_check(app: &AppHandle, line: &serde_json::Value) -> CmdResult<()> {
+    use std::io::Write;
+    let path = app_dir(app, "")?.join(CHECKS_FILE);
+    let mut f = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|e| ui_error("files", e.to_string()))?;
+    writeln!(f, "{line}").map_err(|e| ui_error("files", e.to_string()))
+}
+
+/// All saved guided check results, newest first. Unreadable lines are skipped.
+#[tauri::command]
+pub async fn list_checks(app: AppHandle) -> CmdResult<Vec<serde_json::Value>> {
+    let path = app_dir(&app, "")?.join(CHECKS_FILE);
+    let text = fs::read_to_string(&path).unwrap_or_default();
+    let mut out: Vec<serde_json::Value> = text
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect();
+    out.reverse();
+    Ok(out)
 }

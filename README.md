@@ -18,7 +18,8 @@ live data, session recording. Read-only.
 | Session recording (`.ecrec`), marks, playback with charts, CSV export | done |
 | Remembered registers per ECU (fast connect), exchange log for debugging | done |
 | E50 reference values from the service manual: idle, timing, MAF, TPS, O2, fault codes | done |
-| Guided checks for the next car visit (timing light, multimeter, O2 sides) | next |
+| Guided checks from the manual, fault code help, reference page (specs, CHK–IGN, ECU terminals) | done |
+| Automatic report for a recording (idle, O2, warm-up/thermostat) | next |
 
 ## Download
 

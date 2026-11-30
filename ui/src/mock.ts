@@ -1,7 +1,7 @@
 // Browser-only stand-in for the desktop backend, so the interface can be previewed without
 // Tauri. Values move around the E50 idle of 2026-11-30. The desktop app never uses this.
 
-import type { Backend, ConnectInfo, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
+import type { Backend, CheckRecord, ConnectInfo, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
 
 const FAST = ["rpm", "maf_b1", "coolant", "o2_b1", "o2_b2", "speed", "battery", "tps", "inj_b1", "inj_b2", "timing", "aac", "alpha_b1", "alpha_b2", "bits_13"];
 const SLOW = ["learn_b1", "learn_b2", "bits_1e", "bits_1f", "bits_21", "reg_3B", "reg_3D", "reg_3E", "reg_3F", "reg_40", "reg_43", "reg_44", "reg_45", "reg_46", "reg_47"];
@@ -124,6 +124,10 @@ function mockRecording(file: string): LoadedRecording {
   };
 }
 
+const checks: CheckRecord[] = [
+  { at: "2026-11-30T17:55:12+07:00", check: "timing", summary: "УОЗ: стробоскоп 15°, сырое 55", recording: null, data: { degrees: 15, raw: 55, rpm: 700 } },
+];
+
 let recordings: RecordingInfo[] = [
   { file: "2026-11-30 17-48 Elgrand E50 — прогрев.ecrec", title: "прогрев", startedAt: "2026-11-30T17:48:03+07:00", durationMs: 240_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 812_000, cutOff: false },
   { file: "2026-11-30 17-21 Elgrand E50.ecrec", title: null, startedAt: "2026-11-30T17:21:40+07:00", durationMs: 95_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 301_000, cutOff: true },
@@ -183,6 +187,12 @@ export const mockBackend: Backend = {
     return file.replace(/\.ecrec$/, ".csv");
   },
   async openFolder() {},
+  async saveCheck(check, summary, data) {
+    checks.unshift({ at: new Date().toISOString(), check, summary, recording: null, data: data as Record<string, unknown> });
+  },
+  async listChecks() {
+    return checks;
+  },
   async onSample(cb) {
     sampleCbs.add(cb);
     return () => sampleCbs.delete(cb);

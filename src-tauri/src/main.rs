@@ -17,6 +17,8 @@ fn main() {
             session::stop_live_data,
             session::disconnect,
             session::add_mark,
+            session::save_check,
+            files::list_checks,
             files::list_recordings,
             files::load_recording,
             files::rename_recording,

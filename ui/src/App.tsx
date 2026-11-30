@@ -16,20 +16,22 @@ import { Connect } from "./Connect";
 import { hex } from "./format";
 import { dicts, initialLang, saveLang, type Lang } from "./i18n";
 import { Live, type Series } from "./Live";
+import { Checks } from "./Checks";
 import { Recordings } from "./Recordings";
+import { Reference } from "./Reference";
 
 const HISTORY_MS = 60_000;
 
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = dicts[lang];
-  const [page, setPage] = useState<"diag" | "recordings">("diag");
+  const [page, setPage] = useState<"diag" | "recordings" | "reference">("diag");
   const [conn, setConn] = useState<ConnectInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [notice, setNotice] = useState<{ text: string; file: string } | null>(null);
-  const [tab, setTab] = useState<"live" | "codes">("live");
+  const [tab, setTab] = useState<"live" | "codes" | "checks">("live");
   const [live, setLive] = useState(false);
   const [record, setRecord] = useState(true);
   const [recordingFile, setRecordingFile] = useState<string | null>(null);
@@ -179,7 +181,7 @@ export function App() {
           </div>
         </div>
         <nav className="pages">
-          {(["diag", "recordings"] as const).map((p) => (
+          {(["diag", "recordings", "reference"] as const).map((p) => (
             <button key={p} className={page === p ? "active" : ""} onClick={() => setPage(p)}>
               {t.nav[p]}
               {p === "diag" && live && recordingFile && <i className="rec-pip" />}
@@ -220,7 +222,11 @@ export function App() {
         </div>
       )}
 
-      {page === "recordings" ? (
+      {page === "reference" ? (
+        <main className="main">
+          <Reference t={t} lang={lang} />
+        </main>
+      ) : page === "recordings" ? (
         <Recordings
           t={t}
           lang={lang}
@@ -254,7 +260,7 @@ export function App() {
               {conn.traceFile && <p className="fine">{t.traceOn(conn.traceFile)}</p>}
             </div>
             <nav className="tabs">
-              {(["live", "codes"] as const).map((k) => (
+              {(["live", "codes", "checks"] as const).map((k) => (
                 <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
                   <span>{t.tabs[k]}</span>
                   {k === "codes" && codes && codes.length > 0 && <em>{codes.length}</em>}
@@ -286,8 +292,26 @@ export function App() {
                 onStart={startLive}
                 onStop={stopLive}
               />
+            ) : tab === "codes" ? (
+              <Codes
+                t={t}
+                lang={lang}
+                codes={codes}
+                busy={busy}
+                latest={latest.current}
+                units={Object.fromEntries(conn.params.map((p) => [p.id, p.unit]))}
+                onRead={readCodes}
+              />
             ) : (
-              <Codes t={t} codes={codes} busy={busy} onRead={readCodes} />
+              <Checks
+                t={t}
+                lang={lang}
+                latest={latest.current}
+                history={history.current}
+                now={now.current}
+                live={live}
+                onError={setError}
+              />
             )}
           </main>
         </div>

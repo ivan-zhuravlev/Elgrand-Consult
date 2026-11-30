@@ -59,3 +59,33 @@ export function verdict(
   const min = Math.min(...vals), max = Math.max(...vals);
   return min <= ref.expect.lowMax && max >= ref.expect.highMin ? "ok" : "bad";
 }
+
+/// Lean→rich swings of an O2 signal (below `low` then above `high`), the way the CHECK lamp
+/// counts them in self-diagnosis mode 2 (manual p. 139: at least 5 in 10 s at 2000 rpm, warm).
+export function o2Swings(values: number[], low = 0.3, high = 0.5): number {
+  let state: "lean" | "rich" | null = null;
+  let swings = 0;
+  for (const v of values) {
+    if (v <= low) state = "lean";
+    else if (v >= high) {
+      if (state === "lean") swings++;
+      state = "rich";
+    }
+  }
+  return swings;
+}
+
+/// Values of a series within the last `ms` (chronological), and whether history covers it.
+export function lastWindow(s: Series | undefined, now: number, ms: number): { values: number[]; full: boolean } {
+  if (!s || s.t.length === 0) return { values: [], full: false };
+  const values: number[] = [];
+  for (let i = 0; i < s.t.length; i++) if (s.t[i] >= now - ms) values.push(s.v[i]);
+  return { values, full: now - s.t[0] >= ms };
+}
+
+export function stateHeld(history: Map<string, Series>, now: number, state: EngineState, ms: number): boolean {
+  const w = lastWindow(history.get("rpm"), now, ms);
+  if (!w.full || w.values.length === 0) return false;
+  const [lo, hi] = STATE_RPM[state];
+  return w.values.every((r) => r >= lo && r <= hi);
+}

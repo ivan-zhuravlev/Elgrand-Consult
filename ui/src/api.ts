@@ -126,6 +126,15 @@ export interface LoadedRecording {
   codes: { t: number; codes: FaultCode[] }[];
 }
 
+/// A saved guided check (Documents\\Elgrand Consult\\Проверки.jsonl).
+export interface CheckRecord {
+  at: string;
+  check: string;
+  summary: string;
+  recording: string | null;
+  data: Record<string, unknown>;
+}
+
 export interface Backend {
   listPorts(): Promise<PortInfo[]>;
   connect(source: string, opts: ConnectOptions): Promise<ConnectInfo>;
@@ -139,6 +148,8 @@ export interface Backend {
   renameRecording(file: string, title: string): Promise<string>;
   exportCsv(file: string): Promise<string>;
   openFolder(which: "recordings" | "traces"): Promise<void>;
+  saveCheck(check: string, summary: string, data: unknown): Promise<void>;
+  listChecks(): Promise<CheckRecord[]>;
   onSample(cb: (s: Sample) => void): Promise<UnlistenFn>;
   onProgress(cb: (p: Progress) => void): Promise<UnlistenFn>;
   onLiveEnded(cb: (e: LiveEnded) => void): Promise<UnlistenFn>;
@@ -157,6 +168,8 @@ const tauriBackend: Backend = {
   renameRecording: (file, title) => invoke("rename_recording", { file, title }),
   exportCsv: (file) => invoke("export_csv", { file }),
   openFolder: (which) => invoke("open_folder", { which }),
+  saveCheck: (check, summary, data) => invoke("save_check", { check, summary, data }),
+  listChecks: () => invoke("list_checks"),
   onSample: (cb) => listen<Sample>("sample", (e) => cb(e.payload)),
   onProgress: (cb) => listen<Progress>("progress", (e) => cb(e.payload)),
   onLiveEnded: (cb) => listen<LiveEnded>("live-ended", (e) => cb(e.payload)),

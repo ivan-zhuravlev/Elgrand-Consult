@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ParamInfo, Reference } from "./api";
 import { bitsOf, clock, formatValue } from "./format";
 import { paramName, type Dict } from "./i18n";
-import { verdict } from "./norms";
+import { lastWindow, o2Swings, verdict } from "./norms";
 
 export interface Series {
   t: number[];
@@ -164,6 +164,11 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
             {p.unit === "raw" ? <span className="unit raw">{t.raw}</span> : <span className="unit">{unit}</span>}
           </div>
           <Norms t={t} p={p} ctx={ctx} />
+          {p.id.startsWith("o2_") && (
+            <p className="swings">
+              {t.swings10s}: <b className="num">{o2Swings(lastWindow(ctx.history.get(p.id), ctx.now, 10_000).values)}</b>
+            </p>
+          )}
           <Sparkline series={series} now={now} />
         </>
       )}

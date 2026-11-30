@@ -589,3 +589,29 @@ pub async fn disconnect(state: State<'_, AppState>) -> CmdResult<Option<String>>
     *conn = Conn::None;
     Ok(file)
 }
+
+/// Saves a guided check result; while recording, also puts a mark with `summary` into the recording.
+#[tauri::command]
+pub async fn save_check(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    check: String,
+    summary: String,
+    data: serde_json::Value,
+) -> CmdResult<()> {
+    let mut recording = None;
+    if let Ok(mut guard) = state.rec.lock() {
+        if let Some(r) = guard.as_mut() {
+            let _ = r.writer.mark(r.start.elapsed(), &summary);
+            recording = Some(r.file.clone());
+        }
+    }
+    let line = serde_json::json!({
+        "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+        "check": check,
+        "summary": summary,
+        "recording": recording,
+        "data": data,
+    });
+    files::append_check(&app, &line)
+}
