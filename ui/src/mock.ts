@@ -48,6 +48,7 @@ const atInfo: ConnectInfo = {
   partHex: null,
   vehicle: "Nissan Elgrand E50",
   engine: "A/T",
+  recognized: true,
   manual: "Nissan Elgrand E50 1997–2002, «Автонавигатор», 2014",
   params: AT_IDS.map(([id, unit]) => ({ id, unit, evidence: null, fast: true, bits: [], refs: [] })),
   missing: [],
@@ -64,6 +65,7 @@ const info: ConnectInfo = {
   partHex: "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 56 45 34 36 30",
   vehicle: "Nissan Elgrand E50",
   engine: "VG33E",
+  recognized: true,
   manual: "Nissan Elgrand E50 1997–2002, «Автонавигатор», 2014",
   params: [...FAST, ...SLOW].map((id) => ({
     id,
@@ -184,6 +186,20 @@ export const mockBackend: Backend = {
       await sleep(40);
     }
     if (opts.unit === "at") return { ...atInfo, traceFile: opts.trace ? "2026-11-30 17-48 обмен.txt" : null };
+    // Preview of an engine without a profile: open the page with ?ecu=other.
+    if (new URLSearchParams(location.search).get("ecu") === "other") {
+      const pn = "23710-00000";
+      const known = opts.vg33eParts?.includes(pn) ?? false;
+      return {
+        ...info,
+        partNumber: pn,
+        engine: known ? "VG33E" : "",
+        recognized: known,
+        params: known ? info.params : info.params.filter((p) => !p.id.startsWith("reg_")).map((p) => ({ ...p, refs: [], evidence: null, bits: [] })),
+        simRecording: opts.simRecording,
+        traceFile: null,
+      };
+    }
     return { ...info, simRecording: opts.simRecording, traceFile: opts.trace ? "2026-11-30 17-48 обмен.txt" : null };
   },
   async readCodes() {

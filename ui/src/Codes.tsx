@@ -7,6 +7,8 @@ import { PinTable } from "./Reference";
 interface Props {
   /// A/T codes have no known meaning: shown raw.
   at: boolean;
+  /// An engine without a profile: the VG33E descriptions are not shown.
+  generic?: boolean;
   t: Dict;
   lang: Lang;
   codes: FaultCode[] | null;
@@ -40,8 +42,8 @@ function WhatToCheck({ t, lang, code, latest, units }: { t: Dict; lang: Lang; co
   );
 }
 
-export function Codes({ at, t, lang, codes, busy, latest, units, onRead }: Props) {
-  const known = (code: string) => (at ? undefined : t.codes[code]);
+export function Codes({ at, generic = false, t, lang, codes, busy, latest, units, onRead }: Props) {
+  const known = (code: string) => (at || generic ? undefined : t.codes[code]);
   return (
     <div className="codes">
       <div className="live-bar">
@@ -65,13 +67,13 @@ export function Codes({ at, t, lang, codes, busy, latest, units, onRead }: Props
                   {known(c.code) && <> · {known(c.code)?.lamp ? t.lampOn : t.lampOff}</>}
                 </div>
                 {known(c.code) && <div className="code-when">{known(c.code)?.when}</div>}
-                {!at && <WhatToCheck t={t} lang={lang} code={c.code} latest={latest} units={units} />}
+                {!at && !generic && <WhatToCheck t={t} lang={lang} code={c.code} latest={latest} units={units} />}
               </div>
             </li>
           ))}
         </ul>
       )}
-      <p className={at ? "fine unverified" : "fine"}>{at ? t.atCodesNote : t.codesNote}</p>
+      <p className={at || generic ? "fine unverified" : "fine"}>{at ? t.atCodesNote : generic ? t.genericCodesNote : t.codesNote}</p>
     </div>
   );
 }

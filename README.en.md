@@ -2,8 +2,8 @@
 
 [Русский](README.md) · **English** · [日本語](README.ja.md)
 
-Diagnostics for the **Nissan Elgrand E50 (1997–2002) with the VG33E engine** through the Consult
-diagnostic connector and a USB cable. Shows the ECU part number, fault codes, live data with reference
+Diagnostics for the **Nissan Elgrand E50 (1997–2002)** through the Consult diagnostic connector and a
+USB cable. The reference engine is the **VG33E**. Shows the ECU part number, fault codes, live data with reference
 values from the service manual, records drives and builds a PDF report.
 
 The app is **read-only**: it never clears codes or switches anything on the car.
@@ -17,6 +17,18 @@ The app is **read-only**: it never clears codes or switches anything on the car.
   installs the driver itself; if the cable does not show up as a COM port, install the FTDI VCP driver.
 
 No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording.
+
+## Engines
+
+| Engine | What works |
+|---|---|
+| **VG33E** — reference | Everything: checked on a car, service-manual specs, code descriptions, guided checks, automatic analysis |
+| VQ35DE, QD32ETi, ZD30DDTi | Not checked on a car yet. If the ECU uses the 14-pin Consult connector, the app should read the part number, the codes (as numbers) and live data — every parameter the ECU reports, without specs. QD32ETi codes are listed in Reference |
+
+The app recognizes a VG33E by its ECU part number. If yours is a VG33E with a different number, press
+**"This is a VG33E — turn the specs on"**; the app remembers that number. Tried it on another engine?
+Tell us in [Issues](https://github.com/ivan-zhuravlev/Elgrand-Consult/issues) and attach an exchange
+log (Advanced → exchange log) — that is how its specs can be added.
 
 ## Download and run
 

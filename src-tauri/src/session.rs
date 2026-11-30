@@ -160,6 +160,8 @@ pub struct ConnectInfo {
     part_hex: Option<String>,
     vehicle: &'static str,
     engine: &'static str,
+    /// False for an engine ECU the program has no profile for: no reference values are shown.
+    recognized: bool,
     manual: &'static str,
     params: Vec<ParamInfo>,
     missing: Vec<String>,
@@ -257,6 +259,8 @@ fn check_cached(
 }
 
 #[tauri::command]
+// Tauri passes the UI's options as separate arguments.
+#[allow(clippy::too_many_arguments)]
 pub async fn connect(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -265,6 +269,7 @@ pub async fn connect(
     sim_recording: Option<String>,
     full_check: bool,
     trace: bool,
+    vg33e_parts: Option<Vec<String>>,
 ) -> CmdResult<ConnectInfo> {
     let at = unit.as_deref() == Some("at");
     let mut conn = lock(&state.conn)?;
@@ -317,7 +322,7 @@ pub async fn connect(
     let profile = if at {
         consult::profile::elgrand_e50_at()
     } else {
-        for_part_number(part_number.as_deref())
+        for_part_number(part_number.as_deref(), &vg33e_parts.unwrap_or_default())
     };
 
     let all: BTreeSet<u8> = profile
@@ -361,6 +366,7 @@ pub async fn connect(
         part_number: part_number.clone(),
         vehicle: profile.vehicle,
         engine: profile.engine,
+        recognized: profile.id != consult::profile::GENERIC_ENGINE,
         manual: consult::profile::E50_MANUAL,
         params: params
             .iter()

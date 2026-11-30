@@ -18,6 +18,16 @@ interface Props {
 
 export function Analysis({ t, rec, onShow, manual = [], view, onManualChange }: Props) {
   const a = useMemo(() => analyze(rec, manual), [rec, manual]);
+  // The checks use the VG33E pages of the manual; recordings of other engines are not judged.
+  if (rec.engine !== "VG33E")
+    return (
+      <section className="analysis">
+        <h3 className="band-title">
+          <span>{t.auto.title}</span>
+        </h3>
+        <p className="fine">{t.auto.notVg33e}</p>
+      </section>
+    );
   const span = Math.max(rec.durationMs, 1);
   const heuristic = a.findings.some((f) => f.key === "warmPlateau");
   return (

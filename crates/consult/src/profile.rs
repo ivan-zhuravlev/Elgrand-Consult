@@ -246,15 +246,61 @@ pub fn elgrand_e50_at() -> Profile {
     }
 }
 
-/// The profile for a part number such as `23710-VE460`.
-pub fn for_part_number(_part_number: Option<&str>) -> Profile {
-    elgrand_e50()
+/// Any other engine ECU (VQ35DE, QD32ETi, ZD30DDTi, an unlisted VG33E): the generic register table,
+/// nothing marked as checked, no reference values. Whatever registers the ECU reports are shown.
+pub fn generic_engine() -> Profile {
+    let mut params = params::engine();
+    for p in &mut params {
+        if p.id == "timing" {
+            p.decode = Decode::Raw;
+            p.unit = "raw";
+        }
+    }
+    let e50 = elgrand_e50();
+    Profile {
+        id: GENERIC_ENGINE,
+        vehicle: "Nissan Elgrand E50",
+        engine: "",
+        part_numbers: &[],
+        params,
+        fast: e50.fast,
+        confirmed: &[],
+        manual_consistent: &[],
+        references: Vec::new(),
+        bits: &[],
+    }
+}
+
+pub const GENERIC_ENGINE: &str = "generic-engine";
+
+/// The VG33E profile for its known part numbers (built in, plus any the user marked as VG33E),
+/// the generic one otherwise.
+pub fn for_part_number(part_number: Option<&str>, user_vg33e: &[String]) -> Profile {
+    let e50 = elgrand_e50();
+    match part_number {
+        Some(pn) if e50.part_numbers.contains(&pn) || user_vg33e.iter().any(|u| u == pn) => e50,
+        _ => generic_engine(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::ecu::MAX_REGISTERS;
+
+    #[test]
+    fn unknown_part_numbers_get_no_vg33e_references() {
+        assert_eq!(for_part_number(Some("23710-VE460"), &[]).id, "elgrand-e50-vg33e");
+        assert_eq!(for_part_number(Some("23710-XX000"), &[]).id, GENERIC_ENGINE);
+        assert_eq!(for_part_number(None, &[]).id, GENERIC_ENGINE);
+        assert_eq!(
+            for_part_number(Some("23710-XX000"), &["23710-XX000".into()]).id,
+            "elgrand-e50-vg33e"
+        );
+        let g = generic_engine();
+        assert!(g.references.is_empty() && g.confirmed.is_empty() && g.manual_consistent.is_empty());
+        assert_eq!(g.param("timing").map(|t| t.unit), Some("raw"));
+    }
 
     #[test]
     fn e50_fast_list_fits_one_request() {

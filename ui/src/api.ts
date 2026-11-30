@@ -49,6 +49,8 @@ export interface ConnectOptions {
   simRecording: string | null;
   fullCheck: boolean;
   trace: boolean;
+  /// Part numbers the user marked as VG33E.
+  vg33eParts?: string[];
 }
 
 export interface ConnectInfo {
@@ -61,6 +63,8 @@ export interface ConnectInfo {
   partHex: string | null;
   vehicle: string;
   engine: string;
+  /// False: an engine ECU without a profile (not a known VG33E) — no reference values.
+  recognized: boolean;
   manual: string;
   params: ParamInfo[];
   missing: string[];

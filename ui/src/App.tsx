@@ -20,6 +20,7 @@ import { Checks } from "./Checks";
 import { Recordings } from "./Recordings";
 import { Reference } from "./Reference";
 import { Report } from "./Report";
+import { addVg33ePart, vg33eParts } from "./vg33eParts";
 import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
 
 const HISTORY_MS = 60_000;
@@ -118,15 +119,29 @@ export function App() {
     if (file) setNotice({ text: t.saved(file), file });
   };
 
+  const lastConnect = useRef<[string, ConnectOptions] | null>(null);
+
   const connect = async (source: string, opts: ConnectOptions) => {
     resetData();
     setCodes(null);
     setNotice(null);
-    const info = await run(() => backend.connect(source, opts));
+    lastConnect.current = [source, opts];
+    const info = await run(() => backend.connect(source, { ...opts, vg33eParts: vg33eParts() }));
     if (info) {
       setConn(info);
       setTab("live");
     }
+  };
+
+  /// The user says this unknown part number is a VG33E: remember it and connect again.
+  const markVg33e = async () => {
+    if (!conn?.partNumber || !lastConnect.current) return;
+    addVg33ePart(conn.partNumber);
+    const [source, opts] = lastConnect.current;
+    if (live) await stopLive();
+    await run(() => backend.disconnect());
+    setConn(null);
+    await connect(source, opts);
   };
 
   const disconnect = async () => {
@@ -260,9 +275,19 @@ export function App() {
               <span className="label">{t.ecu}</span>
               <div className="ecu-vehicle">
                 {conn.vehicle}
-                <small>{conn.engine}</small>
+                <small>{conn.engine || t.engineUnknown}</small>
               </div>
               {conn.unit === "at" && <p className="fine unverified">{t.atNote}</p>}
+              {!conn.recognized && (
+                <div className="fine unverified">
+                  <p>{t.notRecognized}</p>
+                  {conn.partNumber && (
+                    <button className="secondary small" onClick={markVg33e} disabled={busy}>
+                      {t.markVg33e}
+                    </button>
+                  )}
+                </div>
+              )}
               <dl>
                 <dt>{t.partNumber}</dt>
                 <dd className="num" title={conn.partHex ?? ""}>
@@ -277,7 +302,7 @@ export function App() {
               {conn.traceFile && <p className="fine">{t.traceOn(conn.traceFile)}</p>}
             </div>
             <nav className="tabs">
-              {(conn.unit === "at" ? (["live", "codes"] as const) : (["live", "codes", "checks"] as const)).map((k) => (
+              {(conn.unit === "at" || !conn.recognized ? (["live", "codes"] as const) : (["live", "codes", "checks"] as const)).map((k) => (
                 <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
                   <span>{t.tabs[k]}</span>
                   {k === "codes" && codes && codes.length > 0 && <em>{codes.length}</em>}
@@ -312,6 +337,7 @@ export function App() {
             ) : tab === "codes" ? (
               <Codes
                 at={conn.unit === "at"}
+                generic={!conn.recognized}
                 t={t}
                 lang={lang}
                 codes={codes}
