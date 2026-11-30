@@ -1,18 +1,28 @@
-//! Connection state and the commands the UI calls.
+//! Connection state, live data with recording, and the commands the UI calls.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, File};
+use std::io::BufWriter;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::Instant;
 
+use chrono::Local;
+use consult::ecu::MAX_REGISTERS;
 use consult::profile::{for_part_number, Profile};
+use consult::session_file::{self, CodeRec, Header, ParamDef, Writer};
+use consult::trace::TraceLink;
 use consult::{live, Ecu, Link, Pace, Param, Plan};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::files::{self, RECORDINGS_DIR, TRACES_DIR};
 use crate::links::{DemoLink, SerialLink};
 
 pub const SIMULATOR: &str = "simulator";
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 type BoxLink = Box<dyn Link + Send>;
 
@@ -20,6 +30,11 @@ struct Session {
     ecu: Ecu<BoxLink>,
     profile: Profile,
     params: Vec<Param>,
+    source: String,
+    simulated: bool,
+    part_number: Option<String>,
+    part_hex: Option<String>,
+    init_byte: u8,
 }
 
 enum Conn {
@@ -31,11 +46,28 @@ enum Conn {
     },
 }
 
-pub struct AppState(Mutex<Conn>);
+/// The recording in progress. Lives outside the streaming thread so reading fault codes
+/// (which pauses streaming) and marks go into the same file.
+struct Recorder {
+    writer: Writer<BufWriter<File>>,
+    start: Instant,
+    file: String,
+    dropped: u64,
+}
+
+type SharedRecorder = Arc<Mutex<Option<Recorder>>>;
+
+pub struct AppState {
+    conn: Mutex<Conn>,
+    rec: SharedRecorder,
+}
 
 impl Default for AppState {
     fn default() -> Self {
-        AppState(Mutex::new(Conn::None))
+        AppState {
+            conn: Mutex::new(Conn::None),
+            rec: Arc::new(Mutex::new(None)),
+        }
     }
 }
 
@@ -55,14 +87,18 @@ impl From<consult::Error> for UiError {
     }
 }
 
-fn ui_error(kind: &'static str, message: impl Into<String>) -> UiError {
+pub fn ui_error(kind: &'static str, message: impl Into<String>) -> UiError {
     UiError {
         kind,
         message: message.into(),
     }
 }
 
-type CmdResult<T> = Result<T, UiError>;
+pub type CmdResult<T> = Result<T, UiError>;
+
+fn lock<T>(m: &Mutex<T>) -> CmdResult<std::sync::MutexGuard<'_, T>> {
+    m.lock().map_err(|_| ui_error("internal", "state lock"))
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -116,6 +152,7 @@ pub struct ParamInfo {
 pub struct ConnectInfo {
     source: String,
     simulated: bool,
+    sim_recording: Option<String>,
     init_byte: u8,
     part_number: Option<String>,
     part_hex: Option<String>,
@@ -123,6 +160,9 @@ pub struct ConnectInfo {
     engine: &'static str,
     params: Vec<ParamInfo>,
     missing: Vec<String>,
+    /// Registers came from the cache for this part number (no full check).
+    from_cache: bool,
+    trace_file: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -133,28 +173,122 @@ struct Progress {
     total: usize,
 }
 
-fn stop_live(conn: &mut Conn) {
+fn stop_thread(conn: &mut Conn) -> bool {
     if let Conn::Live { stop, join } = std::mem::replace(conn, Conn::None) {
         stop.store(true, Ordering::Relaxed);
         if let Ok(session) = join.join() {
             *conn = Conn::Ready(session);
         }
+        return true;
+    }
+    false
+}
+
+/// Ends the recording in progress; returns its file name.
+fn finish_recording(rec: &SharedRecorder) -> Option<String> {
+    let r = rec.lock().ok()?.take()?;
+    let _ = r.writer.end(r.start.elapsed(), r.dropped);
+    Some(r.file)
+}
+
+/// Supported registers for each ECU part number, so later connections skip the full check.
+fn cache_path(app: &AppHandle) -> Option<PathBuf> {
+    let dir = app.path().app_data_dir().ok()?;
+    fs::create_dir_all(&dir).ok()?;
+    Some(dir.join("registers.json"))
+}
+
+fn cache_load(app: &AppHandle) -> BTreeMap<String, Vec<u8>> {
+    cache_path(app)
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn cache_store(app: &AppHandle, part_number: &str, regs: &BTreeSet<u8>) {
+    let mut cache = cache_load(app);
+    cache.insert(part_number.to_owned(), regs.iter().copied().collect());
+    if let (Some(path), Ok(text)) = (cache_path(app), serde_json::to_string_pretty(&cache)) {
+        let _ = fs::write(path, text);
     }
 }
 
+/// Every register of the profile, one at a time.
+fn probe_all(
+    ecu: &mut Ecu<BoxLink>,
+    regs: &BTreeSet<u8>,
+    progress: &dyn Fn(&'static str, usize, usize),
+) -> CmdResult<BTreeSet<u8>> {
+    let mut supported = BTreeSet::new();
+    for (i, &reg) in regs.iter().enumerate() {
+        progress("probe", i, regs.len());
+        if ecu.supports(reg)? {
+            supported.insert(reg);
+        }
+    }
+    progress("probe", regs.len(), regs.len());
+    Ok(supported)
+}
+
+/// Checks cached registers in lists of up to 20: a few requests instead of one per register.
+fn check_cached(
+    ecu: &mut Ecu<BoxLink>,
+    cached: &BTreeSet<u8>,
+    progress: &dyn Fn(&'static str, usize, usize),
+) -> CmdResult<bool> {
+    let regs: Vec<u8> = cached.iter().copied().collect();
+    let chunks: Vec<&[u8]> = regs.chunks(MAX_REGISTERS).collect();
+    for (i, chunk) in chunks.iter().enumerate() {
+        progress("check", i, chunks.len());
+        match ecu.stream(chunk) {
+            Ok(mut s) => {
+                s.next_frame()?;
+                s.stop()?;
+            }
+            Err(consult::Error::Unsupported(_)) => return Ok(false),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    progress("check", chunks.len(), chunks.len());
+    Ok(true)
+}
+
 #[tauri::command]
-pub async fn connect(app: AppHandle, state: State<'_, AppState>, source: String) -> CmdResult<ConnectInfo> {
-    let mut conn = state.0.lock().map_err(|_| ui_error("internal", "state lock"))?;
-    stop_live(&mut conn);
+pub async fn connect(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    source: String,
+    sim_recording: Option<String>,
+    full_check: bool,
+    trace: bool,
+) -> CmdResult<ConnectInfo> {
+    let mut conn = lock(&state.conn)?;
+    stop_thread(&mut conn);
+    finish_recording(&state.rec);
     *conn = Conn::None;
 
     let simulated = source == SIMULATOR;
-    let link: BoxLink = if simulated {
-        Box::new(DemoLink::new())
+    let mut link: BoxLink = if simulated {
+        let rec = match &sim_recording {
+            Some(file) => {
+                let s = files::simulator_source(&app, file)?;
+                Some(s.to_recording(&consult::profile::elgrand_e50().params))
+            }
+            None => None,
+        };
+        Box::new(DemoLink::new(rec))
     } else {
         Box::new(SerialLink::open(&source).map_err(|e| ui_error("port", format!("{source}: {e}")))?)
     };
-    let progress = |stage, done, total| {
+    let mut trace_file = None;
+    if trace {
+        let name = format!("{} обмен.txt", Local::now().format("%Y-%m-%d %H-%M"));
+        let path = files::app_dir(&app, TRACES_DIR)?.join(&name);
+        let file = File::create(&path).map_err(|e| ui_error("files", e.to_string()))?;
+        link = Box::new(TraceLink::new(link, BufWriter::new(file)));
+        trace_file = Some(name);
+    }
+    let progress = |stage: &'static str, done: usize, total: usize| {
         let _ = app.emit("progress", Progress { stage, done, total });
     };
 
@@ -166,19 +300,31 @@ pub async fn connect(app: AppHandle, state: State<'_, AppState>, source: String)
     let part_number = part.as_ref().and_then(|p| p.text());
     let profile = for_part_number(part_number.as_deref());
 
-    let regs: BTreeSet<u8> = profile
+    let all: BTreeSet<u8> = profile
         .params
         .iter()
         .flat_map(|p| p.regs.iter().copied())
         .collect();
-    let mut supported = BTreeSet::new();
-    for (i, &reg) in regs.iter().enumerate() {
-        progress("probe", i, regs.len());
-        if ecu.supports(reg)? {
-            supported.insert(reg);
+    let cache_key = part_number.as_ref().filter(|_| !simulated);
+    let cached = cache_key
+        .and_then(|k| cache_load(&app).remove(k))
+        .filter(|_| !full_check);
+    let mut from_cache = false;
+    let supported = match cached {
+        Some(regs) => {
+            let regs: BTreeSet<u8> = regs.into_iter().filter(|r| all.contains(r)).collect();
+            if check_cached(&mut ecu, &regs, &progress)? {
+                from_cache = true;
+                regs
+            } else {
+                probe_all(&mut ecu, &all, &progress)?
+            }
         }
+        None => probe_all(&mut ecu, &all, &progress)?,
+    };
+    if let (Some(key), false) = (cache_key, from_cache) {
+        cache_store(&app, key, &supported);
     }
-    progress("probe", regs.len(), regs.len());
 
     let (params, missing): (Vec<Param>, Vec<Param>) = profile
         .params
@@ -186,11 +332,12 @@ pub async fn connect(app: AppHandle, state: State<'_, AppState>, source: String)
         .cloned()
         .partition(|p| p.regs.iter().all(|r| supported.contains(r)));
     let info = ConnectInfo {
-        source,
+        source: source.clone(),
         simulated,
+        sim_recording,
         init_byte,
         part_hex: part.as_ref().map(|p| p.hex()),
-        part_number,
+        part_number: part_number.clone(),
         vehicle: profile.vehicle,
         engine: profile.engine,
         params: params
@@ -209,33 +356,20 @@ pub async fn connect(app: AppHandle, state: State<'_, AppState>, source: String)
             })
             .collect(),
         missing: missing.into_iter().map(|p| p.id).collect(),
+        from_cache,
+        trace_file,
     };
-    *conn = Conn::Ready(Box::new(Session { ecu, profile, params }));
+    *conn = Conn::Ready(Box::new(Session {
+        ecu,
+        profile,
+        params,
+        source,
+        simulated,
+        part_number,
+        part_hex: part.as_ref().map(|p| p.hex()),
+        init_byte,
+    }));
     Ok(info)
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FaultCodeInfo {
-    code: String,
-    starts: u8,
-}
-
-#[tauri::command]
-pub async fn read_codes(state: State<'_, AppState>) -> CmdResult<Vec<FaultCodeInfo>> {
-    let mut conn = state.0.lock().map_err(|_| ui_error("internal", "state lock"))?;
-    stop_live(&mut conn);
-    let Conn::Ready(session) = &mut *conn else {
-        return Err(ui_error("not-connected", "not connected"));
-    };
-    let codes = session.ecu.fault_codes()?;
-    Ok(codes
-        .iter()
-        .map(|c| FaultCodeInfo {
-            code: c.label(),
-            starts: c.starts,
-        })
-        .collect())
 }
 
 #[derive(Clone, Serialize)]
@@ -246,24 +380,83 @@ struct SampleEvent {
     dropped: u64,
 }
 
-#[tauri::command]
-pub async fn start_live(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
-    let mut conn = state.0.lock().map_err(|_| ui_error("internal", "state lock"))?;
-    if matches!(*conn, Conn::Live { .. }) {
-        return Ok(());
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LiveEnded {
+    error: Option<UiError>,
+    file: Option<String>,
+}
+
+fn open_recorder(app: &AppHandle, s: &Session, plan: &Plan) -> CmdResult<Recorder> {
+    let now = Local::now();
+    let vehicle_short = s
+        .profile
+        .vehicle
+        .strip_prefix("Nissan ")
+        .unwrap_or(s.profile.vehicle);
+    let base = session_file::file_name(
+        &now.format("%Y-%m-%d").to_string(),
+        &now.format("%H-%M").to_string(),
+        vehicle_short,
+        s.simulated.then_some("симулятор"),
+    );
+    let dir = files::app_dir(app, RECORDINGS_DIR)?;
+    // Two recordings in the same minute get " (2)", " (3)"… before the extension.
+    let mut file = base.clone();
+    let mut n = 2;
+    while dir.join(&file).exists() {
+        let stem = base.trim_end_matches(&format!(".{}", session_file::EXTENSION));
+        file = format!("{stem} ({n}).{}", session_file::EXTENSION);
+        n += 1;
     }
-    let Conn::Ready(mut session) = std::mem::replace(&mut *conn, Conn::None) else {
-        return Err(ui_error("not-connected", "not connected"));
+    let out = File::create(dir.join(&file)).map_err(|e| ui_error("files", e.to_string()))?;
+    let header = Header {
+        format: session_file::FORMAT.into(),
+        version: session_file::VERSION,
+        app: format!("Elgrand Consult {APP_VERSION}"),
+        started_at: now.to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+        source: s.source.clone(),
+        simulated: s.simulated,
+        vehicle: s.profile.vehicle.into(),
+        engine: s.profile.engine.into(),
+        profile: s.profile.id.into(),
+        part_number: s.part_number.clone(),
+        part_hex: s.part_hex.clone(),
+        init_byte: s.init_byte,
+        params: s.params.iter().map(ParamDef::from).collect(),
+        lists: plan
+            .lists()
+            .map(|l| l.params.iter().map(|p| p.id.clone()).collect())
+            .collect(),
     };
+    let writer = Writer::new(BufWriter::new(out), header).map_err(|e| ui_error("files", e.to_string()))?;
+    Ok(Recorder {
+        writer,
+        start: Instant::now(),
+        file,
+        dropped: 0,
+    })
+}
+
+fn spawn_live(app: AppHandle, mut session: Box<Session>, rec: SharedRecorder) -> Conn {
     let stop = Arc::new(AtomicBool::new(false));
     let stop_flag = Arc::clone(&stop);
     let join = std::thread::spawn(move || {
         let plan = Plan::new(&session.params, session.profile.fast);
         let result = live::run(&mut session.ecu, &plan, Pace::default(), |s| {
+            if let Ok(mut guard) = rec.lock() {
+                if let Some(r) = guard.as_mut() {
+                    let ids: Vec<String> = s.values.iter().map(|(id, _)| id.clone()).collect();
+                    if let Some(l) = r.writer.list_index(&ids) {
+                        let _ = r.writer.frame(r.start.elapsed(), l, &s.frame);
+                    }
+                    r.dropped = s.dropped;
+                }
+            }
             let _ = app.emit(
                 "sample",
                 SampleEvent {
-                    at_ms: s.at.as_millis() as u64,
+                    at_ms: u64::try_from(s.at.as_millis()).unwrap_or(u64::MAX),
                     values: s.values.iter().cloned().collect(),
                     dropped: s.dropped,
                 },
@@ -271,28 +464,124 @@ pub async fn start_live(app: AppHandle, state: State<'_, AppState>) -> CmdResult
             !stop_flag.load(Ordering::Relaxed)
         });
         if let Err(e) = result {
-            let _ = app.emit("live-error", UiError::from(e));
+            let file = finish_recording(&rec);
+            let _ = app.emit(
+                "live-ended",
+                LiveEnded {
+                    error: Some(e.into()),
+                    file,
+                },
+            );
         }
         session
     });
-    *conn = Conn::Live { stop, join };
-    Ok(())
+    Conn::Live { stop, join }
 }
 
 #[tauri::command]
-pub async fn stop_live_data(state: State<'_, AppState>) -> CmdResult<()> {
-    let mut conn = state.0.lock().map_err(|_| ui_error("internal", "state lock"))?;
-    stop_live(&mut conn);
-    Ok(())
+pub async fn start_live(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    record: bool,
+) -> CmdResult<Option<String>> {
+    let mut conn = lock(&state.conn)?;
+    if matches!(*conn, Conn::Live { .. }) {
+        return Ok(None);
+    }
+    let Conn::Ready(session) = std::mem::replace(&mut *conn, Conn::None) else {
+        return Err(ui_error("not-connected", "not connected"));
+    };
+    let mut file = None;
+    if record {
+        let plan = Plan::new(&session.params, session.profile.fast);
+        match open_recorder(&app, &session, &plan) {
+            Ok(r) => {
+                file = Some(r.file.clone());
+                *lock(&state.rec)? = Some(r);
+            }
+            Err(e) => {
+                *conn = Conn::Ready(session);
+                return Err(e);
+            }
+        }
+    }
+    *conn = spawn_live(app, session, Arc::clone(&state.rec));
+    Ok(file)
+}
+
+/// Stops live data; returns the saved recording, if one was being written.
+#[tauri::command]
+pub async fn stop_live_data(state: State<'_, AppState>) -> CmdResult<Option<String>> {
+    let mut conn = lock(&state.conn)?;
+    stop_thread(&mut conn);
+    Ok(finish_recording(&state.rec))
 }
 
 #[tauri::command]
-pub async fn disconnect(state: State<'_, AppState>) -> CmdResult<()> {
-    let mut conn = state.0.lock().map_err(|_| ui_error("internal", "state lock"))?;
-    stop_live(&mut conn);
+pub async fn add_mark(state: State<'_, AppState>, text: String) -> CmdResult<u64> {
+    let mut guard = lock(&state.rec)?;
+    let r = guard
+        .as_mut()
+        .ok_or_else(|| ui_error("not-recording", "not recording"))?;
+    let t = r.start.elapsed();
+    r.writer
+        .mark(t, text.trim())
+        .map_err(|e| ui_error("files", e.to_string()))?;
+    Ok(u64::try_from(t.as_millis()).unwrap_or(u64::MAX))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FaultCodeInfo {
+    code: String,
+    starts: u8,
+}
+
+/// Reads fault codes. During live data, streaming pauses for the read and then continues;
+/// the codes go into the recording.
+#[tauri::command]
+pub async fn read_codes(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Vec<FaultCodeInfo>> {
+    let mut conn = lock(&state.conn)?;
+    let was_live = stop_thread(&mut conn);
+    let Conn::Ready(session) = &mut *conn else {
+        return Err(ui_error("not-connected", "not connected"));
+    };
+    let result = session.ecu.fault_codes();
+    if let (Ok(codes), Ok(mut guard)) = (&result, state.rec.lock()) {
+        if let Some(r) = guard.as_mut() {
+            let recs = codes
+                .iter()
+                .map(|c| CodeRec {
+                    code: c.label(),
+                    starts: c.starts,
+                })
+                .collect();
+            let _ = r.writer.codes(r.start.elapsed(), recs);
+        }
+    }
+    if was_live {
+        if let Conn::Ready(session) = std::mem::replace(&mut *conn, Conn::None) {
+            *conn = spawn_live(app, session, Arc::clone(&state.rec));
+        }
+    }
+    let codes = result?;
+    Ok(codes
+        .iter()
+        .map(|c| FaultCodeInfo {
+            code: c.label(),
+            starts: c.starts,
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn disconnect(state: State<'_, AppState>) -> CmdResult<Option<String>> {
+    let mut conn = lock(&state.conn)?;
+    stop_thread(&mut conn);
+    let file = finish_recording(&state.rec);
     if let Conn::Ready(session) = &mut *conn {
         let _ = session.ecu.stop();
     }
     *conn = Conn::None;
-    Ok(())
+    Ok(file)
 }

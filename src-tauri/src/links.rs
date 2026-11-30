@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::io::{self, Read};
 use std::time::Duration;
 
-use consult::recording::{parse_csv, E50_IDLE_CSV};
+use consult::recording::{parse_csv, Recording, E50_IDLE_CSV};
 use consult::{Link, SimEcu};
 use serialport::{DataBits, FlowControl, Parity, SerialPort, StopBits};
 
@@ -70,7 +70,8 @@ impl Link for SerialLink {
     }
 }
 
-/// The E50 simulator replaying the 2026-11-30 idle recording at the speed of a real 9600-baud link.
+/// The E50 simulator at the speed of a real 9600-baud link, replaying a recording: one of the
+/// user's, or the built-in 2026-11-30 idle.
 pub struct DemoLink {
     sim: SimEcu,
     owed: Duration,
@@ -80,12 +81,14 @@ pub struct DemoLink {
 const BYTE_TIME: Duration = Duration::from_micros(1042);
 
 impl DemoLink {
-    pub fn new() -> Self {
+    pub fn new(recording: Option<Recording>) -> Self {
         let mut sim = SimEcu::e50();
-        if let Ok(rec) = parse_csv(E50_IDLE_CSV, &consult::profile::elgrand_e50()) {
+        let recording = recording
+            .filter(|r| !r.rows.is_empty())
+            .or_else(|| parse_csv(E50_IDLE_CSV, &consult::profile::elgrand_e50()).ok());
+        if let Some(rec) = recording {
             sim = sim.with_feed(rec.feed(true));
         }
-        // The real link never overruns at pair-by-pair pace; keep the E50 quirk anyway.
         DemoLink {
             sim,
             owed: Duration::ZERO,

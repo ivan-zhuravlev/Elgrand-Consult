@@ -1,0 +1,234 @@
+//! Where the app keeps its files, and the commands for recordings on disk.
+
+use std::fs;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+
+use consult::session_file::{self, Line, Series, Session, EXTENSION};
+use serde::Serialize;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::session::{ui_error, CmdResult};
+
+pub const RECORDINGS_DIR: &str = "Записи";
+pub const TRACES_DIR: &str = "Журналы обмена";
+
+/// `Documents\Elgrand Consult\<sub>`, created if missing.
+pub fn app_dir(app: &AppHandle, sub: &str) -> CmdResult<PathBuf> {
+    let docs = app
+        .path()
+        .document_dir()
+        .map_err(|e| ui_error("files", e.to_string()))?;
+    let dir = docs.join("Elgrand Consult").join(sub);
+    fs::create_dir_all(&dir).map_err(|e| ui_error("files", format!("{}: {e}", dir.display())))?;
+    Ok(dir)
+}
+
+/// A file inside the recordings folder; refuses anything that would leave it.
+fn recording_path(app: &AppHandle, file: &str) -> CmdResult<PathBuf> {
+    let name = Path::new(file);
+    let plain = name.components().count() == 1 && name.extension().is_some_and(|e| e == EXTENSION);
+    if !plain {
+        return Err(ui_error("files", format!("not a recording: {file}")));
+    }
+    Ok(app_dir(app, RECORDINGS_DIR)?.join(name))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingInfo {
+    file: String,
+    title: Option<String>,
+    started_at: String,
+    duration_ms: u64,
+    simulated: bool,
+    part_number: Option<String>,
+    size_bytes: u64,
+    cut_off: bool,
+}
+
+/// Header and last line only, so long recordings list quickly.
+fn summarize(path: &Path) -> Option<RecordingInfo> {
+    let mut f = fs::File::open(path).ok()?;
+    let size = f.metadata().ok()?.len();
+    let mut head = String::new();
+    (&mut f).take(1 << 20).read_to_string(&mut head).ok()?;
+    let header = match serde_json::from_str::<Line>(head.lines().next()?) {
+        Ok(Line::Header(h)) if h.format == session_file::FORMAT => h,
+        _ => return None,
+    };
+    let tail_len = size.min(4096);
+    f.seek(SeekFrom::End(-(tail_len as i64))).ok()?;
+    let mut tail = String::new();
+    f.read_to_string(&mut tail).ok()?;
+    let mut duration = 0;
+    let mut cut_off = true;
+    for line in tail.lines().rev() {
+        match serde_json::from_str::<Line>(line) {
+            Ok(Line::End { t, .. }) => {
+                duration = t;
+                cut_off = false;
+                break;
+            }
+            Ok(Line::Frame { t, .. } | Line::Mark { t, .. } | Line::Codes { t, .. }) => {
+                duration = t;
+                break;
+            }
+            _ => {}
+        }
+    }
+    let file = path.file_name()?.to_string_lossy().into_owned();
+    let title = file
+        .strip_suffix(&format!(".{EXTENSION}"))
+        .and_then(|stem| stem.split_once(" — "))
+        .map(|(_, t)| t.to_owned());
+    Some(RecordingInfo {
+        title,
+        file,
+        started_at: header.started_at,
+        duration_ms: duration,
+        simulated: header.simulated,
+        part_number: header.part_number,
+        size_bytes: size,
+        cut_off,
+    })
+}
+
+#[tauri::command]
+pub async fn list_recordings(app: AppHandle) -> CmdResult<Vec<RecordingInfo>> {
+    let dir = app_dir(&app, RECORDINGS_DIR)?;
+    let mut list: Vec<RecordingInfo> = fs::read_dir(&dir)
+        .map_err(|e| ui_error("files", e.to_string()))?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == EXTENSION))
+        .filter_map(|p| summarize(&p))
+        .collect();
+    list.sort_by(|a, b| b.file.cmp(&a.file));
+    Ok(list)
+}
+
+fn read_session(app: &AppHandle, file: &str) -> CmdResult<Session> {
+    let path = recording_path(app, file)?;
+    let text = fs::read_to_string(&path).map_err(|e| ui_error("files", format!("{file}: {e}")))?;
+    Session::parse(&text).map_err(|e| ui_error("files", format!("{file}: {e}")))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mark {
+    t: u64,
+    text: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodesAt {
+    t: u64,
+    codes: Vec<session_file::CodeRec>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedRecording {
+    file: String,
+    started_at: String,
+    source: String,
+    simulated: bool,
+    vehicle: String,
+    engine: String,
+    part_number: Option<String>,
+    duration_ms: u64,
+    dropped: Option<u64>,
+    cut_off: bool,
+    skipped_lines: usize,
+    series: Vec<Series>,
+    marks: Vec<Mark>,
+    codes: Vec<CodesAt>,
+}
+
+#[tauri::command]
+pub async fn load_recording(app: AppHandle, file: String) -> CmdResult<LoadedRecording> {
+    let s = read_session(&app, &file)?;
+    Ok(LoadedRecording {
+        duration_ms: s.duration_ms(),
+        dropped: s.end.map(|e| e.1),
+        cut_off: s.end.is_none(),
+        skipped_lines: s.skipped_lines,
+        series: s.series(),
+        marks: s
+            .marks
+            .iter()
+            .map(|(t, text)| Mark {
+                t: *t,
+                text: text.clone(),
+            })
+            .collect(),
+        codes: s
+            .codes
+            .iter()
+            .map(|(t, codes)| CodesAt {
+                t: *t,
+                codes: codes.clone(),
+            })
+            .collect(),
+        file,
+        started_at: s.header.started_at,
+        source: s.header.source,
+        simulated: s.header.simulated,
+        vehicle: s.header.vehicle,
+        engine: s.header.engine,
+        part_number: s.header.part_number,
+    })
+}
+
+/// Sets the title after ` — `; returns the new file name.
+#[tauri::command]
+pub async fn rename_recording(app: AppHandle, file: String, title: String) -> CmdResult<String> {
+    let from = recording_path(&app, &file)?;
+    let new_name = session_file::renamed(session_file::base_of(&file), &title);
+    if new_name == file {
+        return Ok(file);
+    }
+    let to = recording_path(&app, &new_name)?;
+    if to.exists() {
+        return Err(ui_error("exists", new_name));
+    }
+    fs::rename(&from, &to).map_err(|e| ui_error("files", e.to_string()))?;
+    Ok(new_name)
+}
+
+/// Writes `<same name>.csv` next to the recording and shows it in Explorer.
+#[tauri::command]
+pub async fn export_csv(app: AppHandle, file: String) -> CmdResult<String> {
+    let s = read_session(&app, &file)?;
+    let path = recording_path(&app, &file)?.with_extension("csv");
+    // A BOM lets Excel detect UTF-8.
+    let mut text = String::from("\u{FEFF}");
+    text.push_str(&s.to_csv());
+    fs::write(&path, text).map_err(|e| ui_error("files", e.to_string()))?;
+    let _ = app.opener().reveal_item_in_dir(&path);
+    Ok(path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default())
+}
+
+#[tauri::command]
+pub async fn open_folder(app: AppHandle, which: String) -> CmdResult<()> {
+    let sub = if which == "traces" {
+        TRACES_DIR
+    } else {
+        RECORDINGS_DIR
+    };
+    let dir = app_dir(&app, sub)?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| ui_error("files", e.to_string()))
+}
+
+/// The recording as simulator input.
+pub fn simulator_source(app: &AppHandle, file: &str) -> CmdResult<Session> {
+    read_session(app, file)
+}

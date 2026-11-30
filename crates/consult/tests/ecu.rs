@@ -221,3 +221,72 @@ fn custom_config_works_without_e50_defaults() {
         Some("23710-AA502")
     );
 }
+
+/// A live session written to a recording reads back with the same values, and plays back
+/// through the simulator.
+#[test]
+fn recorded_session_reads_back_and_replays() {
+    use consult::session_file::{Header, ParamDef, Session, Writer, FORMAT, VERSION};
+
+    let profile = elgrand_e50();
+    let mut ecu = e50();
+    ecu.connect().expect("connect");
+    let supported: Vec<_> = profile
+        .params
+        .iter()
+        .filter(|p| p.regs.iter().all(|&r| ecu.supports(r).expect("probe")))
+        .cloned()
+        .collect();
+    let plan = Plan::new(&supported, profile.fast);
+    let header = Header {
+        format: FORMAT.into(),
+        version: VERSION,
+        app: "test".into(),
+        started_at: "2026-11-30T20:00:00+07:00".into(),
+        source: "simulator".into(),
+        simulated: true,
+        vehicle: profile.vehicle.into(),
+        engine: profile.engine.into(),
+        profile: profile.id.into(),
+        part_number: None,
+        part_hex: None,
+        init_byte: 0xEF,
+        params: supported.iter().map(ParamDef::from).collect(),
+        lists: plan
+            .lists()
+            .map(|l| l.params.iter().map(|p| p.id.clone()).collect())
+            .collect(),
+    };
+    let mut w = Writer::new(Vec::new(), header).expect("writer");
+    let mut seen = Vec::new();
+    let mut n = 0;
+    live::run(
+        &mut ecu,
+        &plan,
+        Pace {
+            fast_turn: Duration::ZERO,
+            slow_frames: 1,
+        },
+        |s| {
+            let ids: Vec<String> = s.values.iter().map(|(id, _)| id.clone()).collect();
+            let l = w.list_index(&ids).expect("list");
+            w.frame(s.at, l, &s.frame).expect("frame");
+            seen.extend(s.values.clone());
+            n += 1;
+            n < 12
+        },
+    )
+    .expect("run");
+    let bytes = w.end(Duration::from_secs(1), ecu.dropped_frames()).expect("end");
+
+    let session = Session::parse(std::str::from_utf8(&bytes).expect("utf8")).expect("parse");
+    assert_eq!(session.frames.len(), 12);
+    let series = session.series();
+    for (id, v) in &seen {
+        let s = series.iter().find(|s| &s.id == id).expect("series");
+        assert!(s.v.contains(v), "{id}");
+    }
+    let rec = session.to_recording(&profile.params);
+    assert_eq!(rec.params.len(), supported.len());
+    assert!(!rec.rows.is_empty());
+}

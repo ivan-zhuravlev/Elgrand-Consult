@@ -1,7 +1,7 @@
 // Browser-only stand-in for the desktop backend, so the interface can be previewed without
 // Tauri. Values move around the E50 idle of 2026-11-30. The desktop app never uses this.
 
-import type { Backend, ConnectInfo, Progress, Sample } from "./api";
+import type { Backend, ConnectInfo, LoadedRecording, Progress, RecordingInfo, Sample } from "./api";
 
 const FAST = ["rpm", "maf_b1", "coolant", "o2_b1", "o2_b2", "speed", "battery", "tps", "inj_b1", "inj_b2", "timing", "aac", "alpha_b1", "alpha_b2", "bits_13"];
 const SLOW = ["learn_b1", "learn_b2", "bits_1e", "bits_1f", "bits_21", "reg_3B", "reg_3D", "reg_3E", "reg_3F", "reg_40", "reg_43", "reg_44", "reg_45", "reg_46", "reg_47"];
@@ -32,6 +32,9 @@ const info: ConnectInfo = {
     bits: BITS[id] ?? [],
   })),
   missing: ["rpm_ref", "maf_b2", "iat"],
+  simRecording: null,
+  fromCache: false,
+  traceFile: null,
 };
 
 function values(t: number): Record<string, number> {
@@ -65,36 +68,103 @@ let start = 0;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// A 4-minute warm-up: coolant rising, a rev to 2500 rpm with a mark, idle again.
+function mockRecording(file: string): LoadedRecording {
+  const ids = [...FAST, ...SLOW];
+  const series = ids.map((id) => ({ id, unit: UNITS[id] ?? "raw", t: [] as number[], v: [] as number[] }));
+  for (let ms = 0; ms <= 240_000; ms += 100) {
+    const t = ms / 1000;
+    const v = values(t);
+    const rev = t > 120 && t < 150 ? Math.min(1, (t - 120) / 4, (150 - t) / 4) : 0;
+    v.rpm = 12.5 * Math.round((v.rpm + rev * 1750) / 12.5);
+    v.maf_b1 = Math.round((v.maf_b1 + rev * 0.9) * 200) / 200;
+    v.tps = Math.round((0.46 + rev * 0.5) * 50) / 50;
+    v.coolant = Math.round(62 + (t / 240) * 18);
+    v.inj_b1 = Math.round((v.inj_b1 - rev * 0.6) * 100) / 100;
+    series.forEach((s) => {
+      if (FAST.includes(s.id) || ms % 5000 === 0) {
+        s.t.push(ms);
+        s.v.push(v[s.id]);
+      }
+    });
+  }
+  return {
+    file,
+    startedAt: "2026-11-30T17:48:03+07:00",
+    source: "COM3",
+    simulated: false,
+    vehicle: "Nissan Elgrand E50",
+    engine: "VG33E",
+    partNumber: "23710-VE460",
+    durationMs: 240_000,
+    dropped: 2,
+    cutOff: false,
+    skippedLines: 0,
+    series,
+    marks: [{ t: 121_000, text: "2500 об/мин" }, { t: 152_000, text: "снова ХХ" }],
+    codes: [{ t: 200_000, codes: [{ code: "21", starts: 9 }, { code: "34", starts: 1 }] }],
+  };
+}
+
+let recordings: RecordingInfo[] = [
+  { file: "2026-11-30 17-48 Elgrand E50 — прогрев.ecrec", title: "прогрев", startedAt: "2026-11-30T17:48:03+07:00", durationMs: 240_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 812_000, cutOff: false },
+  { file: "2026-11-30 17-21 Elgrand E50.ecrec", title: null, startedAt: "2026-11-30T17:21:40+07:00", durationMs: 95_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 301_000, cutOff: true },
+  { file: "2026-11-30 16-02 Elgrand E50 (симулятор).ecrec", title: null, startedAt: "2026-11-30T16:02:11+07:00", durationMs: 30_000, simulated: true, partNumber: "23710-VE460", sizeBytes: 98_000, cutOff: false },
+];
+
 export const mockBackend: Backend = {
   async listPorts() {
     return [{ name: "COM3", description: "FT232R USB UART", ftdi: true }, { name: "COM1", description: null, ftdi: false }];
   },
-  async connect() {
+  async connect(_source, opts) {
     const steps: Progress[] = [{ stage: "init", done: 0, total: 1 }, { stage: "partNumber", done: 0, total: 1 }];
     for (let i = 0; i <= 34; i += 2) steps.push({ stage: "probe", done: i, total: 34 });
     for (const p of steps) {
       progressCbs.forEach((cb) => cb(p));
       await sleep(40);
     }
-    return info;
+    return { ...info, simRecording: opts.simRecording, traceFile: opts.trace ? "2026-11-30 17-48 обмен.txt" : null };
   },
   async readCodes() {
     await sleep(200);
     return [{ code: "21", starts: 9 }, { code: "34", starts: 1 }];
   },
-  async startLive() {
+  async startLive(record) {
     start = performance.now();
     timer = window.setInterval(() => {
       const t = (performance.now() - start) / 1000;
       sampleCbs.forEach((cb) => cb({ atMs: t * 1000, values: values(t), dropped: 0 }));
     }, 40);
+    return record ? "2026-11-30 20-15 Elgrand E50 (симулятор).ecrec" : null;
   },
   async stopLive() {
     window.clearInterval(timer);
+    return "2026-11-30 20-15 Elgrand E50 (симулятор).ecrec";
+  },
+  async addMark() {
+    return performance.now() - start;
   },
   async disconnect() {
     window.clearInterval(timer);
+    return null;
   },
+  async listRecordings() {
+    return recordings;
+  },
+  async loadRecording(file) {
+    await sleep(150);
+    return mockRecording(file);
+  },
+  async renameRecording(file, title) {
+    const base = file.replace(/\.ecrec$/, "").split(" — ")[0];
+    const name = title.trim() ? `${base} — ${title.trim()}.ecrec` : `${base}.ecrec`;
+    recordings = recordings.map((r) => (r.file === file ? { ...r, file: name, title: title.trim() || null } : r));
+    return name;
+  },
+  async exportCsv(file) {
+    return file.replace(/\.ecrec$/, ".csv");
+  },
+  async openFolder() {},
   async onSample(cb) {
     sampleCbs.add(cb);
     return () => sampleCbs.delete(cb);
@@ -103,7 +173,7 @@ export const mockBackend: Backend = {
     progressCbs.add(cb);
     return () => progressCbs.delete(cb);
   },
-  async onLiveError() {
+  async onLiveEnded() {
     return () => {};
   },
 };

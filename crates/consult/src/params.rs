@@ -1,8 +1,11 @@
 //! Engine parameters: which registers they come from and how to turn bytes into values.
 //! The table follows docs/protocol.md §6.
 
+use serde::{Deserialize, Serialize};
+
 /// How register bytes become a value.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Decode {
     /// Two registers, MSB first, times `scale`.
     Word { scale: f64 },

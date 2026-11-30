@@ -12,7 +12,9 @@ pub mod params;
 pub mod part_number;
 pub mod profile;
 pub mod recording;
+pub mod session_file;
 pub mod sim;
+pub mod trace;
 
 pub use codes::FaultCode;
 pub use ecu::{Ecu, Stream, Timing};

@@ -1,24 +1,41 @@
 import { useEffect, useRef, useState } from "react";
 
-import { asUiError, backend, inTauri, type ConnectInfo, type FaultCode, type Progress, type UiError } from "./api";
+import {
+  asUiError,
+  backend,
+  inTauri,
+  SIMULATOR,
+  type ConnectInfo,
+  type ConnectOptions,
+  type FaultCode,
+  type Progress,
+  type UiError,
+} from "./api";
 import { Codes } from "./Codes";
 import { Connect } from "./Connect";
 import { hex } from "./format";
 import { dicts, initialLang, saveLang, type Lang } from "./i18n";
 import { Live, type Series } from "./Live";
+import { Recordings } from "./Recordings";
 
 const HISTORY_MS = 60_000;
 
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = dicts[lang];
+  const [page, setPage] = useState<"diag" | "recordings">("diag");
   const [conn, setConn] = useState<ConnectInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<UiError | null>(null);
+  const [notice, setNotice] = useState<{ text: string; file: string } | null>(null);
   const [tab, setTab] = useState<"live" | "codes">("live");
   const [live, setLive] = useState(false);
+  const [record, setRecord] = useState(true);
+  const [recordingFile, setRecordingFile] = useState<string | null>(null);
   const [codes, setCodes] = useState<FaultCode[] | null>(null);
+  const [selectedRecording, setSelectedRecording] = useState<string | null>(null);
+  const [simRecording, setSimRecording] = useState<string | null>(null);
   const [, setTick] = useState(0);
 
   const latest = useRef<Record<string, number>>({});
@@ -46,9 +63,11 @@ export function App() {
           }
         }
       }),
-      backend.onLiveError((e) => {
+      backend.onLiveEnded((e) => {
         setLive(false);
-        setError(e);
+        setRecordingFile(null);
+        if (e.error) setError(e.error);
+        if (e.file) setNotice({ text: t.saved(e.file), file: e.file });
       }),
     ];
     const timer = window.setInterval(() => setTick((n) => n + 1), 100);
@@ -56,7 +75,7 @@ export function App() {
       window.clearInterval(timer);
       subs.forEach((p) => void p.then((un) => un()));
     };
-  }, []);
+  }, [t]);
 
   const changeLang = (l: Lang) => {
     setLang(l);
@@ -85,10 +104,15 @@ export function App() {
     frameTimes.current = [];
   };
 
-  const connect = async (source: string) => {
+  const savedNotice = (file: string | null | undefined) => {
+    if (file) setNotice({ text: t.saved(file), file });
+  };
+
+  const connect = async (source: string, opts: ConnectOptions) => {
     resetData();
     setCodes(null);
-    const info = await run(() => backend.connect(source));
+    setNotice(null);
+    const info = await run(() => backend.connect(source, opts));
     if (info) {
       setConn(info);
       setTab("live");
@@ -96,27 +120,49 @@ export function App() {
   };
 
   const disconnect = async () => {
-    await run(() => backend.disconnect());
+    savedNotice(await run(() => backend.disconnect()));
     setLive(false);
+    setRecordingFile(null);
     setConn(null);
   };
 
   const startLive = async () => {
     resetData();
-    await run(() => backend.startLive());
-    setLive(true);
+    setNotice(null);
+    const file = await run(() => backend.startLive(record));
+    if (file !== undefined) {
+      setLive(true);
+      setRecordingFile(file);
+    }
   };
 
   const stopLive = async () => {
-    await run(() => backend.stopLive());
+    savedNotice(await run(() => backend.stopLive()));
     setLive(false);
+    setRecordingFile(null);
+  };
+
+  const addMark = async (text: string) => {
+    await run(() => backend.addMark(text));
   };
 
   const readCodes = async () => {
-    const wasLive = live;
     const result = await run(() => backend.readCodes());
     if (result) setCodes(result);
-    if (wasLive) await run(() => backend.startLive());
+  };
+
+  const openRecording = (file: string) => {
+    setSelectedRecording(file);
+    setPage("recordings");
+    setNotice(null);
+  };
+
+  const playInSimulator = async (file: string) => {
+    if (live) await stopLive();
+    if (conn) await disconnect();
+    setSimRecording(file);
+    setPage("diag");
+    await connect(SIMULATOR, { simRecording: file, fullCheck: false, trace: false });
   };
 
   const nowMs = performance.now();
@@ -132,6 +178,14 @@ export function App() {
             <span>{t.appSubtitle}</span>
           </div>
         </div>
+        <nav className="pages">
+          {(["diag", "recordings"] as const).map((p) => (
+            <button key={p} className={page === p ? "active" : ""} onClick={() => setPage(p)}>
+              {t.nav[p]}
+              {p === "diag" && live && recordingFile && <i className="rec-pip" />}
+            </button>
+          ))}
+        </nav>
         {!inTauri && <span className="preview-flag">{t.browserPreview}</span>}
         <div className="lang" role="group" aria-label="Language">
           {(["ru", "en"] as const).map((l) => (
@@ -154,9 +208,29 @@ export function App() {
           </button>
         </div>
       )}
+      {notice && (
+        <div className="saved" role="status">
+          <span>{notice.text}</span>
+          <button className="link" onClick={() => openRecording(notice.file)}>
+            {t.openRecording}
+          </button>
+          <button className="link close" onClick={() => setNotice(null)}>
+            ✕
+          </button>
+        </div>
+      )}
 
-      {!conn ? (
-        <Connect t={t} busy={busy} progress={progress} onConnect={connect} />
+      {page === "recordings" ? (
+        <Recordings
+          t={t}
+          lang={lang}
+          selected={selectedRecording}
+          onSelect={setSelectedRecording}
+          onPlayInSimulator={playInSimulator}
+          onError={setError}
+        />
+      ) : !conn ? (
+        <Connect t={t} busy={busy} progress={progress} simRecording={simRecording} onConnect={connect} />
       ) : (
         <div className="workspace">
           <aside className="sidebar">
@@ -174,8 +248,10 @@ export function App() {
                 <dt>{t.init}</dt>
                 <dd className="num">{hex(conn.initByte)}</dd>
                 <dt>{t.source}</dt>
-                <dd>{conn.simulated ? t.simulated : conn.source}</dd>
+                <dd>{conn.simulated ? (conn.simRecording?.replace(/\.ecrec$/, "") ?? t.simulated) : conn.source}</dd>
               </dl>
+              {conn.fromCache && <p className="fine">{t.fromCache}</p>}
+              {conn.traceFile && <p className="fine">{t.traceOn(conn.traceFile)}</p>}
             </div>
             <nav className="tabs">
               {(["live", "codes"] as const).map((k) => (
@@ -203,6 +279,10 @@ export function App() {
                 live={live}
                 fps={frameTimes.current.length}
                 dropped={dropped.current}
+                recordingFile={recordingFile}
+                record={record}
+                onRecordChange={setRecord}
+                onMark={addMark}
                 onStart={startLive}
                 onStop={stopLive}
               />

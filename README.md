@@ -15,7 +15,9 @@ live data, session recording. Read-only.
 | Desktop app (Tauri): connect, ECU part number, fault codes, live data, simulator mode | done |
 | Portable Windows EXE from CI | done |
 | Russian / English UI | done |
-| Session recording and playback, charts | next |
+| Session recording (`.ecrec`), marks, playback with charts, CSV export | done |
+| Remembered registers per ECU (fast connect), exchange log for debugging | done |
+| E50 reference values from the service manual | next |
 
 ## Download
 
@@ -42,6 +44,7 @@ cargo test             # protocol crate
 
 - [`docs/protocol.md`](docs/protocol.md) — the protocol, our rules on top of it, the E50 register
   table and open questions.
+- [`docs/recording-format.md`](docs/recording-format.md) — recordings: where they are, names, format.
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — rules and checks.
 
 ## License

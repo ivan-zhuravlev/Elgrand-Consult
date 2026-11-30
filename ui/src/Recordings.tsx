@@ -1,0 +1,254 @@
+import { useEffect, useMemo, useState } from "react";
+
+import { asUiError, backend, inTauri, type LoadedRecording, type RecordingInfo, type UiError } from "./api";
+import { Chart, type Lane } from "./Chart";
+import { clock } from "./format";
+import { paramName, type Dict } from "./i18n";
+
+interface Props {
+  t: Dict;
+  lang: string;
+  selected: string | null;
+  onSelect(file: string | null): void;
+  onPlayInSimulator(file: string): void;
+  onError(e: UiError): void;
+}
+
+const DEFAULT_LANES = ["rpm", "coolant", "maf_b1", "tps", "o2_b1", "o2_b2", "inj_b1", "battery"];
+
+function when(iso: string, lang: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { date: iso, time: "" };
+  return {
+    date: d.toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric" }),
+    time: d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }),
+  };
+}
+
+function size(bytes: number) {
+  return bytes > 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} kB`;
+}
+
+export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onError }: Props) {
+  const [list, setList] = useState<RecordingInfo[] | null>(null);
+  const [rec, setRec] = useState<LoadedRecording | null>(null);
+  const [chosen, setChosen] = useState<string[]>(DEFAULT_LANES);
+  const [view, setView] = useState<[number, number]>([0, 1]);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const refresh = async () => {
+    try {
+      setList(await backend.listRecordings());
+    } catch (e) {
+      onError(asUiError(e));
+    }
+  };
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  useEffect(() => {
+    setRec(null);
+    setNotice(null);
+    setRenaming(null);
+    if (!selected) return;
+    let alive = true;
+    backend
+      .loadRecording(selected)
+      .then((r) => {
+        if (!alive) return;
+        setRec(r);
+        setView([0, Math.max(r.durationMs, 2000)]);
+      })
+      .catch((e) => onError(asUiError(e)));
+    return () => {
+      alive = false;
+    };
+  }, [selected]);
+
+  const available = useMemo(() => rec?.series.filter((s) => s.t.length > 0) ?? [], [rec]);
+  const lanes: Lane[] = useMemo(
+    () =>
+      chosen
+        .map((id) => available.find((s) => s.id === id))
+        .filter((s): s is NonNullable<typeof s> => !!s)
+        .map((s) => ({ series: s, name: paramName(t, s.id), unit: s.unit === "raw" || s.unit === "bits" ? "" : (t.units[s.unit] ?? s.unit) })),
+    [chosen, available, t],
+  );
+
+  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+
+  const rename = async (title: string) => {
+    if (!rec) return;
+    try {
+      const name = await backend.renameRecording(rec.file, title);
+      setRenaming(null);
+      await refresh();
+      onSelect(name);
+    } catch (e) {
+      onError(asUiError(e));
+    }
+  };
+
+  const exportCsv = async () => {
+    if (!rec) return;
+    try {
+      setNotice(t.exported(await backend.exportCsv(rec.file)));
+    } catch (e) {
+      onError(asUiError(e));
+    }
+  };
+
+  const titleOf = (file: string) => file.replace(/\.ecrec$/, "").split(" — ")[1] ?? "";
+
+  return (
+    <div className="recordings">
+      <aside className="rec-list">
+        <div className="rec-list-head">
+          <h2>{t.recordingsTitle}</h2>
+          <button className="link" onClick={() => void backend.openFolder("recordings")} disabled={!inTauri}>
+            {t.openFolder}
+          </button>
+        </div>
+        {list === null ? null : list.length === 0 ? (
+          <p className="empty">{t.recordingsEmpty}</p>
+        ) : (
+          <ul>
+            {list.map((r) => {
+              const w = when(r.startedAt, lang);
+              return (
+                <li key={r.file}>
+                  <button className={r.file === selected ? "active" : ""} onClick={() => onSelect(r.file)}>
+                    <span className="rec-when">
+                      <b>{w.time}</b> {w.date}
+                    </span>
+                    {r.title && <span className="rec-title">{r.title}</span>}
+                    <span className="rec-meta">
+                      {clock(r.durationMs)} · {size(r.sizeBytes)}
+                      {r.simulated && <em className="tag-soft">{t.simulatedTag}</em>}
+                      {r.cutOff && <em className="tag-soft red">{t.cutOffTag}</em>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="spacer" />
+        <button className="link small" onClick={() => void backend.openFolder("traces")} disabled={!inTauri}>
+          {t.openTraces}
+        </button>
+      </aside>
+
+      <section className="rec-view">
+        {!selected ? (
+          <p className="empty big">{t.pickRecording}</p>
+        ) : !rec ? null : (
+          <>
+            <div className="rec-head">
+              <div>
+                {renaming !== null ? (
+                  <form
+                    className="rename"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void rename(renaming);
+                    }}
+                  >
+                    <input autoFocus value={renaming} placeholder={t.renamePlaceholder} onChange={(e) => setRenaming(e.target.value)} />
+                    <button className="primary small" type="submit">
+                      {t.save}
+                    </button>
+                    <button className="link" type="button" onClick={() => setRenaming(null)}>
+                      {t.cancel}
+                    </button>
+                  </form>
+                ) : (
+                  <h2>
+                    {titleOf(rec.file) || `${when(rec.startedAt, lang).date}, ${when(rec.startedAt, lang).time}`}
+                    <button className="link small" onClick={() => setRenaming(titleOf(rec.file))}>
+                      {t.rename}
+                    </button>
+                  </h2>
+                )}
+                <p className="muted rec-sub">
+                  {rec.vehicle} · {rec.engine} · {rec.partNumber ?? "—"} · {rec.simulated ? t.simulatedTag : rec.source} · {t.duration}{" "}
+                  {clock(rec.durationMs)}
+                  {rec.dropped ? ` · ${t.droppedTotal(rec.dropped)}` : ""}
+                </p>
+              </div>
+              <div className="rec-actions">
+                <button className="secondary small" onClick={exportCsv}>
+                  {t.exportCsv}
+                </button>
+                <button className="secondary small" onClick={() => onPlayInSimulator(rec.file)}>
+                  {t.playInSim}
+                </button>
+              </div>
+            </div>
+            {notice && <p className="notice">{notice}</p>}
+            {rec.cutOff && <p className="notice red">{t.cutOffNote}</p>}
+
+            <div className="chips" aria-label={t.chooseParams}>
+              {available.map((s) => (
+                <button key={s.id} className={chosen.includes(s.id) ? "chip on" : "chip"} onClick={() => toggle(s.id)}>
+                  {paramName(t, s.id)}
+                </button>
+              ))}
+            </div>
+
+            <Chart
+              lanes={lanes}
+              durationMs={rec.durationMs}
+              marks={rec.marks}
+              codeTimes={rec.codes.map((c) => c.t)}
+              view={view}
+              onView={setView}
+            />
+            <p className="fine">{t.chartHint}</p>
+
+            {(rec.marks.length > 0 || rec.codes.length > 0) && (
+              <div className="rec-events">
+                {rec.marks.length > 0 && (
+                  <div>
+                    <h3 className="band-title">
+                      <span>{t.marks}</span>
+                    </h3>
+                    <ul>
+                      {rec.marks.map((m, i) => (
+                        <li key={i}>
+                          <button className="link" onClick={() => setView([Math.max(0, m.t - 15_000), Math.min(rec.durationMs, m.t + 15_000)])}>
+                            <b className="num">{clock(m.t)}</b> {m.text}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {rec.codes.length > 0 && (
+                  <div>
+                    <h3 className="band-title">
+                      <span>{t.codesAt}</span>
+                    </h3>
+                    <ul>
+                      {rec.codes.map((c, i) => (
+                        <li key={i}>
+                          <b className="num">{clock(c.t)}</b>{" "}
+                          {c.codes.length === 0
+                            ? t.codesNone
+                            : c.codes.map((x) => `${x.code} ${t.codes[x.code] ?? ""} (${t.startsAgo(x.starts)})`).join("; ")}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

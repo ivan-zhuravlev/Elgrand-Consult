@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { ParamInfo } from "./api";
 import { bitsOf, clock, formatValue } from "./format";
 import { paramName, type Dict } from "./i18n";
@@ -17,6 +19,10 @@ interface Props {
   live: boolean;
   fps: number;
   dropped: number;
+  recordingFile: string | null;
+  record: boolean;
+  onRecordChange(on: boolean): void;
+  onMark(text: string): void;
   onStart(): void;
   onStop(): void;
 }
@@ -122,6 +128,12 @@ export function Live(props: Props) {
   const slow = params.filter((p) => !p.fast && !p.id.startsWith("reg_"));
   const unknown = params.filter((p) => p.id.startsWith("reg_"));
   const started = Object.keys(latest).length > 0;
+  const [mark, setMark] = useState("");
+  const submitMark = (text: string) => {
+    if (!text.trim()) return;
+    props.onMark(text.trim());
+    setMark("");
+  };
 
   return (
     <div className="live">
@@ -131,9 +143,20 @@ export function Live(props: Props) {
             ■ {t.stop}
           </button>
         ) : (
-          <button className="primary" onClick={props.onStart}>
-            ▶ {t.start}
-          </button>
+          <>
+            <button className="primary" onClick={props.onStart}>
+              ▶ {t.start}
+            </button>
+            <label className="check">
+              <input type="checkbox" checked={props.record} onChange={(e) => props.onRecordChange(e.target.checked)} />
+              {t.recordOpt}
+            </label>
+          </>
+        )}
+        {live && props.recordingFile && (
+          <span className="rec-dot" title={props.recordingFile}>
+            ● {t.recording}
+          </span>
         )}
         <div className="stats">
           <span>
@@ -155,6 +178,26 @@ export function Live(props: Props) {
           </span>
         </div>
       </div>
+
+      {live && props.recordingFile && (
+        <form
+          className="mark-bar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitMark(mark);
+          }}
+        >
+          <input value={mark} placeholder={t.markPlaceholder} onChange={(e) => setMark(e.target.value)} />
+          <button className="secondary small" type="submit" disabled={!mark.trim()}>
+            {t.addMark}
+          </button>
+          {t.quickMarks.map((q) => (
+            <button key={q} type="button" className="chip" onClick={() => submitMark(q)}>
+              {q}
+            </button>
+          ))}
+        </form>
+      )}
 
       {!started && !live && <p className="empty big">{t.waiting}</p>}
 

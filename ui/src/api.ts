@@ -22,9 +22,16 @@ export interface ParamInfo {
   bits: { bit: number; meaning: string }[];
 }
 
+export interface ConnectOptions {
+  simRecording: string | null;
+  fullCheck: boolean;
+  trace: boolean;
+}
+
 export interface ConnectInfo {
   source: string;
   simulated: boolean;
+  simRecording: string | null;
   initByte: number;
   partNumber: string | null;
   partHex: string | null;
@@ -32,6 +39,8 @@ export interface ConnectInfo {
   engine: string;
   params: ParamInfo[];
   missing: string[];
+  fromCache: boolean;
+  traceFile: string | null;
 }
 
 export interface FaultCode {
@@ -46,7 +55,7 @@ export interface Sample {
 }
 
 export interface Progress {
-  stage: "init" | "partNumber" | "probe";
+  stage: "init" | "partNumber" | "probe" | "check";
   done: number;
   total: number;
 }
@@ -56,28 +65,80 @@ export interface UiError {
   message: string;
 }
 
+export interface LiveEnded {
+  error: UiError | null;
+  file: string | null;
+}
+
+export interface RecordingInfo {
+  file: string;
+  title: string | null;
+  startedAt: string;
+  durationMs: number;
+  simulated: boolean;
+  partNumber: string | null;
+  sizeBytes: number;
+  cutOff: boolean;
+}
+
+export interface Series {
+  id: string;
+  unit: string;
+  t: number[];
+  v: number[];
+}
+
+export interface LoadedRecording {
+  file: string;
+  startedAt: string;
+  source: string;
+  simulated: boolean;
+  vehicle: string;
+  engine: string;
+  partNumber: string | null;
+  durationMs: number;
+  dropped: number | null;
+  cutOff: boolean;
+  skippedLines: number;
+  series: Series[];
+  marks: { t: number; text: string }[];
+  codes: { t: number; codes: FaultCode[] }[];
+}
+
 export interface Backend {
   listPorts(): Promise<PortInfo[]>;
-  connect(source: string): Promise<ConnectInfo>;
+  connect(source: string, opts: ConnectOptions): Promise<ConnectInfo>;
   readCodes(): Promise<FaultCode[]>;
-  startLive(): Promise<void>;
-  stopLive(): Promise<void>;
-  disconnect(): Promise<void>;
+  startLive(record: boolean): Promise<string | null>;
+  stopLive(): Promise<string | null>;
+  addMark(text: string): Promise<number>;
+  disconnect(): Promise<string | null>;
+  listRecordings(): Promise<RecordingInfo[]>;
+  loadRecording(file: string): Promise<LoadedRecording>;
+  renameRecording(file: string, title: string): Promise<string>;
+  exportCsv(file: string): Promise<string>;
+  openFolder(which: "recordings" | "traces"): Promise<void>;
   onSample(cb: (s: Sample) => void): Promise<UnlistenFn>;
   onProgress(cb: (p: Progress) => void): Promise<UnlistenFn>;
-  onLiveError(cb: (e: UiError) => void): Promise<UnlistenFn>;
+  onLiveEnded(cb: (e: LiveEnded) => void): Promise<UnlistenFn>;
 }
 
 const tauriBackend: Backend = {
   listPorts: () => invoke("list_ports"),
-  connect: (source) => invoke("connect", { source }),
+  connect: (source, opts) => invoke("connect", { source, ...opts }),
   readCodes: () => invoke("read_codes"),
-  startLive: () => invoke("start_live"),
+  startLive: (record) => invoke("start_live", { record }),
   stopLive: () => invoke("stop_live_data"),
+  addMark: (text) => invoke("add_mark", { text }),
   disconnect: () => invoke("disconnect"),
+  listRecordings: () => invoke("list_recordings"),
+  loadRecording: (file) => invoke("load_recording", { file }),
+  renameRecording: (file, title) => invoke("rename_recording", { file, title }),
+  exportCsv: (file) => invoke("export_csv", { file }),
+  openFolder: (which) => invoke("open_folder", { which }),
   onSample: (cb) => listen<Sample>("sample", (e) => cb(e.payload)),
   onProgress: (cb) => listen<Progress>("progress", (e) => cb(e.payload)),
-  onLiveError: (cb) => listen<UiError>("live-error", (e) => cb(e.payload)),
+  onLiveEnded: (cb) => listen<LiveEnded>("live-ended", (e) => cb(e.payload)),
 };
 
 export const inTauri = "__TAURI_INTERNALS__" in window;

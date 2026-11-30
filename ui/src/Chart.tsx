@@ -1,0 +1,276 @@
+// Stacked time chart for recordings: one lane per param on a shared time axis, marks across
+// all lanes. Canvas, so hour-long recordings stay smooth.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import type { Series } from "./api";
+import { clock, formatValue } from "./format";
+
+export interface Lane {
+  series: Series;
+  name: string;
+  unit: string;
+}
+
+interface Props {
+  lanes: Lane[];
+  durationMs: number;
+  marks: { t: number; text: string }[];
+  codeTimes: number[];
+  view: [number, number];
+  onView(v: [number, number]): void;
+}
+
+const LANE_H = 76;
+const AXIS_H = 26;
+const MIN_SPAN = 2000;
+
+const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/// Index of the last point with t <= x.
+function before(t: number[], x: number): number {
+  let lo = 0, hi = t.length - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (t[mid] <= x) {
+      ans = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  return ans;
+}
+
+function niceStep(spanMs: number, px: number): number {
+  const target = (spanMs / px) * 110;
+  const steps = [100, 200, 500, 1000, 2000, 5000, 10_000, 15_000, 30_000, 60_000, 120_000, 300_000, 600_000, 1_800_000];
+  return steps.find((s) => s >= target) ?? 3_600_000;
+}
+
+export function Chart({ lanes, durationMs, marks, codeTimes, view, onView }: Props) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [width, setWidth] = useState(800);
+  const [hover, setHover] = useState<number | null>(null);
+  const drag = useRef<{ x: number; view: [number, number] } | null>(null);
+  const height = lanes.length * LANE_H + AXIS_H;
+  const [t0, t1] = view;
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const xOf = useCallback((t: number) => ((t - t0) / (t1 - t0)) * width, [t0, t1, width]);
+  const tOf = useCallback((x: number) => t0 + (x / width) * (t1 - t0), [t0, t1, width]);
+
+  const clamp = useCallback(
+    (a: number, b: number): [number, number] => {
+      const span = Math.min(Math.max(b - a, MIN_SPAN), Math.max(durationMs, MIN_SPAN));
+      let s = Math.max(0, a);
+      if (s + span > Math.max(durationMs, MIN_SPAN)) s = Math.max(durationMs, MIN_SPAN) - span;
+      return [s, s + span];
+    },
+    [durationMs],
+  );
+
+  // Visible ranges per lane, computed once per view.
+  const ranges = useMemo(
+    () =>
+      lanes.map(({ series }) => {
+        const i0 = Math.max(0, before(series.t, t0));
+        const i1 = Math.min(series.t.length - 1, before(series.t, t1) + 1);
+        let lo = Infinity, hi = -Infinity;
+        for (let i = i0; i <= i1; i++) {
+          lo = Math.min(lo, series.v[i]);
+          hi = Math.max(hi, series.v[i]);
+        }
+        if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
+        if (hi - lo < 1e-9) [lo, hi] = [lo - 1, hi + 1];
+        const pad = (hi - lo) * 0.1;
+        return { i0, i1, lo: lo - pad, hi: hi + pad };
+      }),
+    [lanes, t0, t1],
+  );
+
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
+    const g = c.getContext("2d");
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const navy = css("--navy"), red = css("--red"), line = css("--line"), muted = css("--muted"), card = css("--card"), paper = css("--paper");
+    g.clearRect(0, 0, width, height);
+
+    // Time grid.
+    const step = niceStep(t1 - t0, width);
+    g.font = "12px " + css("--font-num");
+    g.textBaseline = "middle";
+    for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) {
+      const x = Math.round(xOf(t)) + 0.5;
+      g.strokeStyle = line;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, height - AXIS_H);
+      g.stroke();
+      g.fillStyle = muted;
+      g.fillText(clock(t) + (step < 1000 ? "." + String(t % 1000).padStart(3, "0").slice(0, 1) : ""), x + 3, height - AXIS_H / 2);
+    }
+
+    lanes.forEach(({ series }, k) => {
+      const y0 = k * LANE_H;
+      const r = ranges[k];
+      g.fillStyle = k % 2 ? paper : card;
+      g.globalAlpha = 0.55;
+      g.fillRect(0, y0, width, LANE_H);
+      g.globalAlpha = 1;
+      g.strokeStyle = line;
+      g.beginPath();
+      g.moveTo(0, y0 + LANE_H - 0.5);
+      g.lineTo(width, y0 + LANE_H - 0.5);
+      g.stroke();
+      const yOf = (v: number) => y0 + 8 + (1 - (v - r.lo) / (r.hi - r.lo)) * (LANE_H - 16);
+
+      g.strokeStyle = navy;
+      g.lineWidth = 1.6;
+      g.lineJoin = "round";
+      g.beginPath();
+      const n = r.i1 - r.i0 + 1;
+      if (n > width * 2) {
+        // Min/max per pixel column.
+        let col = -1, mn = 0, mx = 0;
+        for (let i = r.i0; i <= r.i1; i++) {
+          const x = Math.floor(xOf(series.t[i]));
+          const v = series.v[i];
+          if (x !== col) {
+            if (col >= 0) {
+              g.lineTo(col, yOf(mx));
+              g.lineTo(col, yOf(mn));
+            } else g.moveTo(x, yOf(v));
+            col = x;
+            mn = mx = v;
+          } else {
+            mn = Math.min(mn, v);
+            mx = Math.max(mx, v);
+          }
+        }
+        if (col >= 0) {
+          g.lineTo(col, yOf(mx));
+          g.lineTo(col, yOf(mn));
+        }
+      } else {
+        for (let i = r.i0; i <= r.i1; i++) {
+          const x = xOf(series.t[i]), y = yOf(series.v[i]);
+          if (i === r.i0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+      }
+      g.stroke();
+      g.lineWidth = 1;
+    });
+
+    // Marks and fault code reads across all lanes.
+    g.setLineDash([4, 3]);
+    g.strokeStyle = red;
+    for (const m of marks) {
+      const x = Math.round(xOf(m.t)) + 0.5;
+      if (x < 0 || x > width) continue;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, height - AXIS_H);
+      g.stroke();
+    }
+    g.setLineDash([]);
+    g.fillStyle = red;
+    for (const t of codeTimes) {
+      const x = xOf(t);
+      if (x < 0 || x > width) continue;
+      g.beginPath();
+      g.moveTo(x, height - AXIS_H);
+      g.lineTo(x - 5, height - 4);
+      g.lineTo(x + 5, height - 4);
+      g.fill();
+    }
+
+    if (hover !== null) {
+      const x = Math.round(hover) + 0.5;
+      g.strokeStyle = red;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, height - AXIS_H);
+      g.stroke();
+    }
+  }, [lanes, ranges, width, height, t0, t1, hover, marks, codeTimes, xOf]);
+
+  // Wheel zoom needs a non-passive listener.
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const at = tOf(e.offsetX);
+      const k = Math.exp(e.deltaY * 0.0015);
+      onView(clamp(at - (at - t0) * k, at + (t1 - at) * k));
+    };
+    c.addEventListener("wheel", onWheel, { passive: false });
+    return () => c.removeEventListener("wheel", onWheel);
+  }, [tOf, t0, t1, clamp, onView]);
+
+  const hoverT = hover === null ? null : tOf(hover);
+
+  return (
+    <div className="chart" ref={wrap}>
+      <canvas
+        ref={canvas}
+        style={{ width, height }}
+        onMouseDown={(e) => (drag.current = { x: e.nativeEvent.offsetX, view })}
+        onMouseUp={() => (drag.current = null)}
+        onMouseLeave={() => {
+          drag.current = null;
+          setHover(null);
+        }}
+        onMouseMove={(e) => {
+          const x = e.nativeEvent.offsetX;
+          setHover(x);
+          if (drag.current) {
+            const dt = ((drag.current.x - x) / width) * (drag.current.view[1] - drag.current.view[0]);
+            onView(clamp(drag.current.view[0] + dt, drag.current.view[1] + dt));
+          }
+        }}
+        onDoubleClick={() => onView(clamp(0, durationMs))}
+      />
+      {lanes.map(({ series, name, unit }, k) => {
+        const i = hoverT === null ? series.t.length - 1 : before(series.t, hoverT);
+        const v = i >= 0 ? series.v[i] : undefined;
+        return (
+          <div key={series.id} className="lane-label" style={{ top: k * LANE_H + 6 }}>
+            <span>{name}</span>
+            <b className="num">
+              {formatValue(series.id, v)} <small>{unit}</small>
+            </b>
+          </div>
+        );
+      })}
+      {marks.map((m, k) => {
+        const x = xOf(m.t);
+        if (x < 0 || x > width) return null;
+        return (
+          <span key={k} className="mark-label" style={{ left: x + 4, top: height - AXIS_H - 22 }}>
+            {m.text}
+          </span>
+        );
+      })}
+      {hoverT !== null && (
+        <span className="cursor-time num" style={{ left: Math.min(hover ?? 0, width - 60) + 4 }}>
+          {clock(hoverT)}
+        </span>
+      )}
+    </div>
+  );
+}

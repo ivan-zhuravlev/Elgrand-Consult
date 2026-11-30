@@ -1,18 +1,24 @@
 import { useEffect, useState } from "react";
 
-import { backend, SIMULATOR, type PortInfo, type Progress } from "./api";
+import { backend, SIMULATOR, type ConnectOptions, type PortInfo, type Progress, type RecordingInfo } from "./api";
 import type { Dict } from "./i18n";
 
 interface Props {
   t: Dict;
   busy: boolean;
   progress: Progress | null;
-  onConnect(source: string): void;
+  /// Recording to play when the simulator is chosen (from the Recordings screen).
+  simRecording: string | null;
+  onConnect(source: string, opts: ConnectOptions): void;
 }
 
-export function Connect({ t, busy, progress, onConnect }: Props) {
+export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
   const [ports, setPorts] = useState<PortInfo[]>([]);
   const [port, setPort] = useState<string>("");
+  const [recordings, setRecordings] = useState<RecordingInfo[]>([]);
+  const [sim, setSim] = useState<string>(simRecording ?? "");
+  const [trace, setTrace] = useState(false);
+  const [fullCheck, setFullCheck] = useState(false);
 
   const refresh = async () => {
     const list = await backend.listPorts();
@@ -22,7 +28,16 @@ export function Connect({ t, busy, progress, onConnect }: Props) {
 
   useEffect(() => {
     void refresh();
+    backend.listRecordings().then(setRecordings, () => setRecordings([]));
   }, []);
+
+  useEffect(() => setSim(simRecording ?? ""), [simRecording]);
+
+  const opts = (simulated: boolean): ConnectOptions => ({
+    simRecording: simulated && sim ? sim : null,
+    fullCheck,
+    trace,
+  });
 
   const pct = progress ? (progress.total ? progress.done / progress.total : 0) : 0;
   const stageText = progress
@@ -71,15 +86,41 @@ export function Connect({ t, busy, progress, onConnect }: Props) {
             <span>{stageText}</span>
           </div>
         ) : (
-          <div className="actions">
-            <button className="primary" disabled={!port} onClick={() => onConnect(port)}>
-              {t.connect}
-            </button>
-            <button className="secondary" onClick={() => onConnect(SIMULATOR)}>
-              {t.simulator}
-              <small>{t.simulatorHint}</small>
-            </button>
-          </div>
+          <>
+            <div className="actions">
+              <button className="primary" disabled={!port} onClick={() => onConnect(port, opts(false))}>
+                {t.connect}
+              </button>
+              <button className="secondary" onClick={() => onConnect(SIMULATOR, opts(true))}>
+                {t.simulator}
+                <small>{sim ? sim.replace(/\.ecrec$/, "") : t.simulatorHint}</small>
+              </button>
+            </div>
+            <details className="advanced" open={!!simRecording}>
+              <summary>{t.advanced}</summary>
+              <label className="field">
+                <span>{t.simFrom}</span>
+                <select value={sim} onChange={(e) => setSim(e.target.value)}>
+                  <option value="">{t.simBuiltIn}</option>
+                  {recordings
+                    .filter((r) => !r.simulated)
+                    .map((r) => (
+                      <option key={r.file} value={r.file}>
+                        {r.file.replace(/\.ecrec$/, "")}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={trace} onChange={(e) => setTrace(e.target.checked)} />
+                {t.traceOpt}
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={fullCheck} onChange={(e) => setFullCheck(e.target.checked)} />
+                {t.fullCheckOpt}
+              </label>
+            </details>
+          </>
         )}
         <p className="fine">{t.readOnly}</p>
       </div>
