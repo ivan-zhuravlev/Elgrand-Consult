@@ -11,6 +11,7 @@ pub mod live;
 pub mod params;
 pub mod part_number;
 pub mod profile;
+pub mod recording;
 pub mod sim;
 
 pub use codes::FaultCode;

@@ -1,0 +1,212 @@
+import type { ParamInfo } from "./api";
+import { bitsOf, clock, formatValue } from "./format";
+import { paramName, type Dict } from "./i18n";
+
+export interface Series {
+  t: number[];
+  v: number[];
+}
+
+interface Props {
+  t: Dict;
+  params: ParamInfo[];
+  missing: string[];
+  latest: Record<string, number>;
+  history: Map<string, Series>;
+  now: number;
+  live: boolean;
+  fps: number;
+  dropped: number;
+  onStart(): void;
+  onStop(): void;
+}
+
+const WINDOW_MS = 30_000;
+
+function Sparkline({ series, now }: { series: Series | undefined; now: number }) {
+  if (!series || series.t.length < 2) return <svg className="spark" />;
+  const span_ms = Math.max(2000, Math.min(WINDOW_MS, now - series.t[0]));
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < series.t.length; i++) {
+    if (series.t[i] < now - span_ms) continue;
+    lo = Math.min(lo, series.v[i]);
+    hi = Math.max(hi, series.v[i]);
+  }
+  if (!Number.isFinite(lo)) return <svg className="spark" />;
+  const flat = hi - lo < 1e-9;
+  const span = flat ? 1 : hi - lo;
+  const pts: string[] = [];
+  for (let i = 0; i < series.t.length; i++) {
+    const dt = now - series.t[i];
+    if (dt > span_ms) continue;
+    const x = 100 - (dt / span_ms) * 100;
+    const y = flat ? 15 : 30 - ((series.v[i] - lo) / span) * 26 - 2;
+    pts.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+  }
+  return (
+    <svg className="spark" viewBox="0 0 100 30" preserveAspectRatio="none">
+      <polyline points={pts.join(" ")} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function Badge({ t, p }: { t: Dict; p: ParamInfo }) {
+  return p.confirmed ? (
+    <span className="badge ok" title={`${t.confirmed}: ${t.confirmedHint}`}>
+      ✓
+    </span>
+  ) : (
+    <span className="badge" title={`${t.unconfirmed}: ${t.unconfirmedHint}`}>
+      ?
+    </span>
+  );
+}
+
+function Bits({ t, p, value }: { t: Dict; p: ParamInfo; value: number | undefined }) {
+  const bits = bitsOf(value);
+  return (
+    <div className="bits">
+      <div className="bit-row">
+        {bits.map((on, i) => {
+          const n = 7 - i;
+          const known = p.bits.find((b) => b.bit === n);
+          return (
+            <span
+              key={n}
+              className={`bit ${on ? "on" : ""} ${known ? "known" : ""}`}
+              title={known ? (t.bits[known.meaning] ?? known.meaning) : `${t.bit} ${n}`}
+            >
+              {n}
+            </span>
+          );
+        })}
+      </div>
+      <ul className="bit-legend">
+        {p.bits.map((b) => (
+          <li key={b.bit} className={bits[7 - b.bit] ? "on" : ""}>
+            <b>{b.bit}</b> {t.bits[b.meaning] ?? b.meaning}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Tile({ t, p, value, series, now }: { t: Dict; p: ParamInfo; value?: number; series?: Series; now: number }) {
+  const isBits = p.unit === "bits";
+  const unit = t.units[p.unit] ?? p.unit;
+  return (
+    <div className={`tile ${isBits ? "tile-bits" : ""}`}>
+      <div className="tile-head">
+        <span className="tile-name">{paramName(t, p.id)}</span>
+        <Badge t={t} p={p} />
+      </div>
+      {isBits ? (
+        <Bits t={t} p={p} value={value} />
+      ) : (
+        <>
+          <div className="tile-value">
+            <span className="num">{formatValue(p.id, value)}</span>
+            {p.unit === "raw" ? <span className="unit raw">{t.raw}</span> : <span className="unit">{unit}</span>}
+          </div>
+          <Sparkline series={series} now={now} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Live(props: Props) {
+  const { t, params, latest, history, now, live, fps, dropped } = props;
+  const fast = params.filter((p) => p.fast);
+  const slow = params.filter((p) => !p.fast && !p.id.startsWith("reg_"));
+  const unknown = params.filter((p) => p.id.startsWith("reg_"));
+  const started = Object.keys(latest).length > 0;
+
+  return (
+    <div className="live">
+      <div className="live-bar">
+        {live ? (
+          <button className="stop" onClick={props.onStop}>
+            ■ {t.stop}
+          </button>
+        ) : (
+          <button className="primary" onClick={props.onStart}>
+            ▶ {t.start}
+          </button>
+        )}
+        <div className="stats">
+          <span>
+            <b>{live ? fps.toFixed(0) : "—"}</b> {t.framesPerSec}
+          </span>
+          <span className={dropped > 0 ? "warn" : ""}>
+            <b>{dropped}</b> {t.dropped}
+          </span>
+          <span>
+            {t.elapsed} <b>{started ? clock(now) : "—"}</b>
+          </span>
+        </div>
+        <div className="legend">
+          <span>
+            <span className="badge ok">✓</span> {t.confirmed}
+          </span>
+          <span>
+            <span className="badge">?</span> {t.unconfirmed}
+          </span>
+        </div>
+      </div>
+
+      {!started && !live && <p className="empty big">{t.waiting}</p>}
+
+      <div className="tiles">
+        {fast.map((p) => (
+          <Tile key={p.id} t={t} p={p} value={latest[p.id]} series={history.get(p.id)} now={now} />
+        ))}
+      </div>
+
+      <div className="tables">
+        <section>
+          <h3 className="band-title">
+            <span>{t.slowTitle}</span>
+            <small>{t.slowHint}</small>
+          </h3>
+          <table>
+            <tbody>
+              {slow.map((p) => (
+                <tr key={p.id}>
+                  <td>{paramName(t, p.id)}</td>
+                  <td className="num">
+                    {p.unit === "bits" ? <Bits t={t} p={p} value={latest[p.id]} /> : formatValue(p.id, latest[p.id])}
+                  </td>
+                  <td className="unit">{p.unit === "bits" ? "" : (t.units[p.unit] ?? p.unit)}</td>
+                  <td>
+                    <Badge t={t} p={p} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        <section>
+          <h3 className="band-title">
+            <span>{t.unknownTitle}</span>
+            <small>{t.unknownHint}</small>
+          </h3>
+          <div className="regs">
+            {unknown.map((p) => (
+              <div key={p.id} className="reg">
+                <span>0x{p.id.slice(4)}</span>
+                <b className="num">{formatValue(p.id, latest[p.id])}</b>
+              </div>
+            ))}
+          </div>
+          {props.missing.length > 0 && (
+            <p className="fine">
+              {t.missingTitle}: {props.missing.map((id) => paramName(t, id)).join(", ")}
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

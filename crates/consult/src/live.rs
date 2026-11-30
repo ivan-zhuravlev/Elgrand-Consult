@@ -106,6 +106,8 @@ pub struct Sample {
     pub regs: Vec<u8>,
     pub frame: Vec<u8>,
     pub values: Vec<(String, f64)>,
+    /// Frames dropped by the frame check so far (link quality).
+    pub dropped: u64,
 }
 
 /// Streams `plan` until `on_sample` returns `false`, then stops the ECU cleanly.
@@ -136,6 +138,7 @@ pub fn run<L: Link>(
                     values: list.decode(&frame),
                     regs: regs.clone(),
                     frame,
+                    dropped: stream.dropped_frames(),
                 };
                 if !on_sample(&sample) {
                     return stream.stop();

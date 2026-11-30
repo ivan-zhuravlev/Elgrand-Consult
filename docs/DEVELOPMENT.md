@@ -17,6 +17,9 @@
 | Path | What |
 |---|---|
 | `crates/consult` | Protocol client, register tables, ECU profiles, live streaming plan, simulator |
+| `src-tauri` | Desktop app backend: COM port, demo simulator, commands for the UI |
+| `ui` | Interface (React + TypeScript), Russian and English |
+| `assets` | Emblem (source and transparent version used for the icons) |
 | `fixtures/` | Recordings from the car |
 | `docs/` | Protocol specification and these notes |
 

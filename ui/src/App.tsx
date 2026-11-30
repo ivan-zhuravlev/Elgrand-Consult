@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from "react";
+
+import { asUiError, backend, inTauri, type ConnectInfo, type FaultCode, type Progress, type UiError } from "./api";
+import { Codes } from "./Codes";
+import { Connect } from "./Connect";
+import { hex } from "./format";
+import { dicts, initialLang, saveLang, type Lang } from "./i18n";
+import { Live, type Series } from "./Live";
+
+const HISTORY_MS = 60_000;
+
+export function App() {
+  const [lang, setLang] = useState<Lang>(initialLang);
+  const t = dicts[lang];
+  const [conn, setConn] = useState<ConnectInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
+  const [tab, setTab] = useState<"live" | "codes">("live");
+  const [live, setLive] = useState(false);
+  const [codes, setCodes] = useState<FaultCode[] | null>(null);
+  const [, setTick] = useState(0);
+
+  const latest = useRef<Record<string, number>>({});
+  const history = useRef(new Map<string, Series>());
+  const now = useRef(0);
+  const frameTimes = useRef<number[]>([]);
+  const dropped = useRef(0);
+
+  useEffect(() => {
+    const subs = [
+      backend.onProgress(setProgress),
+      backend.onSample((s) => {
+        now.current = s.atMs;
+        dropped.current = s.dropped;
+        frameTimes.current.push(performance.now());
+        for (const [id, v] of Object.entries(s.values)) {
+          latest.current[id] = v;
+          let h = history.current.get(id);
+          if (!h) history.current.set(id, (h = { t: [], v: [] }));
+          h.t.push(s.atMs);
+          h.v.push(v);
+          while (h.t.length && h.t[0] < s.atMs - HISTORY_MS) {
+            h.t.shift();
+            h.v.shift();
+          }
+        }
+      }),
+      backend.onLiveError((e) => {
+        setLive(false);
+        setError(e);
+      }),
+    ];
+    const timer = window.setInterval(() => setTick((n) => n + 1), 100);
+    return () => {
+      window.clearInterval(timer);
+      subs.forEach((p) => void p.then((un) => un()));
+    };
+  }, []);
+
+  const changeLang = (l: Lang) => {
+    setLang(l);
+    saveLang(l);
+  };
+
+  const run = async <T,>(f: () => Promise<T>): Promise<T | undefined> => {
+    setError(null);
+    setBusy(true);
+    try {
+      return await f();
+    } catch (e) {
+      setError(asUiError(e));
+      return undefined;
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  };
+
+  const resetData = () => {
+    latest.current = {};
+    history.current = new Map();
+    now.current = 0;
+    dropped.current = 0;
+    frameTimes.current = [];
+  };
+
+  const connect = async (source: string) => {
+    resetData();
+    setCodes(null);
+    const info = await run(() => backend.connect(source));
+    if (info) {
+      setConn(info);
+      setTab("live");
+    }
+  };
+
+  const disconnect = async () => {
+    await run(() => backend.disconnect());
+    setLive(false);
+    setConn(null);
+  };
+
+  const startLive = async () => {
+    resetData();
+    await run(() => backend.startLive());
+    setLive(true);
+  };
+
+  const stopLive = async () => {
+    await run(() => backend.stopLive());
+    setLive(false);
+  };
+
+  const readCodes = async () => {
+    const wasLive = live;
+    const result = await run(() => backend.readCodes());
+    if (result) setCodes(result);
+    if (wasLive) await run(() => backend.startLive());
+  };
+
+  const nowMs = performance.now();
+  frameTimes.current = frameTimes.current.filter((x) => x > nowMs - 1000);
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <img src="/emblem.png" alt="" />
+          <div>
+            <strong>Elgrand Consult</strong>
+            <span>{t.appSubtitle}</span>
+          </div>
+        </div>
+        {!inTauri && <span className="preview-flag">{t.browserPreview}</span>}
+        <div className="lang" role="group" aria-label="Language">
+          {(["ru", "en"] as const).map((l) => (
+            <button key={l} className={l === lang ? "active" : ""} onClick={() => changeLang(l)}>
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {error && (
+        <div className="alert" role="alert">
+          <span>{t.errors[error.kind] ?? t.errors.internal}</span>
+          <details>
+            <summary>{t.details}</summary>
+            <code>{error.message}</code>
+          </details>
+          <button className="link" onClick={() => setError(null)}>
+            ✕
+          </button>
+        </div>
+      )}
+
+      {!conn ? (
+        <Connect t={t} busy={busy} progress={progress} onConnect={connect} />
+      ) : (
+        <div className="workspace">
+          <aside className="sidebar">
+            <div className="ecu-card">
+              <span className="label">{t.ecu}</span>
+              <div className="ecu-vehicle">
+                {conn.vehicle}
+                <small>{conn.engine}</small>
+              </div>
+              <dl>
+                <dt>{t.partNumber}</dt>
+                <dd className="num" title={conn.partHex ?? ""}>
+                  {conn.partNumber ?? "—"}
+                </dd>
+                <dt>{t.init}</dt>
+                <dd className="num">{hex(conn.initByte)}</dd>
+                <dt>{t.source}</dt>
+                <dd>{conn.simulated ? t.simulated : conn.source}</dd>
+              </dl>
+            </div>
+            <nav className="tabs">
+              {(["live", "codes"] as const).map((k) => (
+                <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
+                  <span>{t.tabs[k]}</span>
+                  {k === "codes" && codes && codes.length > 0 && <em>{codes.length}</em>}
+                </button>
+              ))}
+            </nav>
+            <div className="spacer" />
+            <p className="fine">{t.readOnly}</p>
+            <button className="secondary" onClick={disconnect} disabled={busy}>
+              {t.disconnect}
+            </button>
+          </aside>
+          <main className="main">
+            {tab === "live" ? (
+              <Live
+                t={t}
+                params={conn.params}
+                missing={conn.missing}
+                latest={latest.current}
+                history={history.current}
+                now={now.current}
+                live={live}
+                fps={frameTimes.current.length}
+                dropped={dropped.current}
+                onStart={startLive}
+                onStop={stopLive}
+              />
+            ) : (
+              <Codes t={t} codes={codes} busy={busy} onRead={readCodes} />
+            )}
+          </main>
+        </div>
+      )}
+    </div>
+  );
+}

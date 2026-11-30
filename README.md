@@ -12,9 +12,27 @@ live data, session recording. Read-only.
 | Part | State |
 |---|---|
 | Protocol client (Rust), simulator, tests on E50 recordings | done |
-| Desktop app (Tauri), portable Windows EXE | next |
-| Session recording and playback, charts | planned |
-| Russian / English UI | planned |
+| Desktop app (Tauri): connect, ECU part number, fault codes, live data, simulator mode | done |
+| Portable Windows EXE from CI | done |
+| Russian / English UI | done |
+| Session recording and playback, charts | next |
+
+## Download
+
+Every push to `main` builds `ElgrandConsult.exe` on GitHub Actions: open the latest **CI** run →
+**Artifacts** → `ElgrandConsult-windows`. It is a single file, no installer. Windows 10/11 already
+has the WebView2 runtime it needs. The file is not signed, so SmartScreen asks once:
+"More info" → "Run anyway".
+
+## Develop
+
+```
+npm ci
+npm run dev            # interface in a browser with a mock backend (fake data)
+npx tauri dev          # the desktop app
+npx tauri build --no-bundle
+cargo test             # protocol crate
+```
 
 ## Hardware
 

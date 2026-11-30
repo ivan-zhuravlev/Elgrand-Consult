@@ -304,4 +304,9 @@ impl<L: Link> Stream<'_, L> {
     pub fn stop(self) -> Result<()> {
         self.ecu.stop()
     }
+
+    /// See [`Ecu::dropped_frames`].
+    pub fn dropped_frames(&self) -> u64 {
+        self.ecu.dropped_frames
+    }
 }

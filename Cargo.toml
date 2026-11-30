@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/consult"]
+members = ["crates/consult", "src-tauri"]
+# The app needs WebView system libraries; plain `cargo test` covers the protocol crate only.
+default-members = ["crates/consult"]
 resolver = "2"
 
 [workspace.package]
