@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { asUiError, backend, type CheckRecord, type ConnectInfo, type FaultCode, type LoadedRecording, type RecordingInfo, type UiError } from "./api";
-import { Analysis } from "./Analysis";
+import { Analysis } from "./AnalysisPanel";
 import { Chart, type Lane } from "./Chart";
 import { clock, formatValue } from "./format";
 import { paramName, type Dict, type Lang } from "./i18n";

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { analyze } from "./analysis";
+import { analyze } from "./recordingAnalysis";
 import type { LoadedRecording } from "./api";
 import { clock } from "./format";
 import type { Dict } from "./i18n";
