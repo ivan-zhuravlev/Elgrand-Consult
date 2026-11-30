@@ -19,8 +19,8 @@ live data, session recording. Read-only.
 
 ## Download
 
-Every push to `main` builds `ElgrandConsult.exe` on GitHub Actions: open the latest **CI** run →
-**Artifacts** → `ElgrandConsult-windows`. It is a single file, no installer. Windows 10/11 already
+Every push to `main` builds `Elgrand Consult.exe` on GitHub Actions: open the latest **CI** run →
+**Artifacts** → `Elgrand Consult (Windows)`. It is a single file, no installer. Windows 10/11 already
 has the WebView2 runtime it needs. The file is not signed, so SmartScreen asks once:
 "More info" → "Run anyway".
 
