@@ -168,7 +168,7 @@ function MixtureCheck({ ctx }: BodyProps) {
             {x("переключений за 10 с", "swings in 10 s")[lang]} {ready && <Verdict ok={counts[i] >= 5} lang={lang} />}
           </span>
         ))}
-        <span className="fine">{x("Норма: 5 и больше (с. 139)", "Spec: 5 or more (p. 139)")[lang]}</span>
+        <span className="fine">{x("Норма: 5 и больше", "Spec: 5 or more")[lang]}</span>
         {ready && (
           <SaveButton
             ctx={ctx}
@@ -246,8 +246,8 @@ function TimingCheck({ ctx, saved }: BodyProps) {
       </ul>
       <p className="step">
         {x(
-          "Наведите стробоскоп на метки шкива. Норма 15 ± 1° до ВМТ при 700 об/мин. Введите, что показал стробоскоп. После проверки подключите разъём. На ALL-Time 4WD загорится лампа 4WD: сотрите коды двигателя на вкладке «Коды»; если лампа не погасла — по процедуре на с. 138.",
-          "Aim the timing light at the pulley marks. Spec 15 ± 1° BTDC at 700 rpm. Enter what the light shows. Plug the connector back afterwards. On ALL-Time 4WD the 4WD lamp lights: clear the engine codes on the Codes tab; if the lamp stays on, use the procedure on p. 138.",
+          "Наведите стробоскоп на метки шкива. Норма 15 ± 1° до ВМТ при 700 об/мин. Введите, что показал стробоскоп. После проверки подключите разъём. На ALL-Time 4WD загорится лампа 4WD: сотрите коды двигателя на вкладке «Коды»; если лампа не погасла — процедурой самодиагностики из «Справочника».",
+          "Aim the timing light at the pulley marks. Spec 15 ± 1° BTDC at 700 rpm. Enter what the light shows. Plug the connector back afterwards. On ALL-Time 4WD the 4WD lamp lights: clear the engine codes on the Codes tab; if the lamp stays on, use the self-diagnosis procedure in Reference.",
         )[lang]}
       </p>
       <p className="fine">
@@ -504,11 +504,10 @@ export function Checks(props: Omit<Ctx, "save"> & { onError(e: UiError): void })
   return (
     <div className="checks">
       {!props.live && <p className="notice">{T.startLive[lang]}</p>}
-      {CHECKS.map(({ id, title, page, Body }) => (
+      {CHECKS.map(({ id, title, Body }) => (
         <section key={id} className={open === id ? "check-card open" : "check-card"}>
           <button className="check-head" onClick={() => setOpen(open === id ? "" : id)}>
             <span>{title[lang]}</span>
-            <small>{props.t.page(page)}</small>
           </button>
           {open === id && (
             <div className="check-body">

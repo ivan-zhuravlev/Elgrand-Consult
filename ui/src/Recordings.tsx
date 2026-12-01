@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { asUiError, backend, inTauri, type LoadedRecording, type RecordingInfo, type RecordingMeta, type UiError } from "./api";
 import { Analysis } from "./AnalysisPanel";
 import { Chart, type Lane } from "./Chart";
-import { clock, formatValue } from "./format";
+import { clock, formatValue, localizeMarks } from "./format";
 import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict } from "./i18n";
 
@@ -35,7 +35,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
   const timingFit = activeFit(useTimingCal());
   const [list, setList] = useState<RecordingInfo[] | null>(null);
   const [recRaw, setRec] = useState<LoadedRecording | null>(null);
-  const rec = useMemo(() => (recRaw ? calibrateRecording(recRaw, timingFit) : null), [recRaw, timingFit]);
+  const rec = useMemo(() => (recRaw ? localizeMarks(calibrateRecording(recRaw, timingFit), t.systemMarks) : null), [recRaw, timingFit, t]);
   const [chosen, setChosen] = useState<string[]>(DEFAULT_LANES);
   const [view, setView] = useState<[number, number]>([0, 1]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
   const [cmpMeta, setCmpMeta] = useState<RecordingMeta>({});
   const [cmpFile, setCmpFile] = useState("");
   const [cmpRaw, setCmp] = useState<LoadedRecording | null>(null);
-  const cmp = useMemo(() => (cmpRaw ? calibrateRecording(cmpRaw, timingFit) : null), [cmpRaw, timingFit]);
+  const cmp = useMemo(() => (cmpRaw ? localizeMarks(calibrateRecording(cmpRaw, timingFit), t.systemMarks) : null), [cmpRaw, timingFit, t]);
   const [offsetMs, setOffsetMs] = useState(0);
   const [markA, setMarkA] = useState("");
   const [markB, setMarkB] = useState("");
@@ -312,7 +312,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
               ))}
             </div>
 
-            {timingFit && rec !== recRaw && (
+            {timingFit && recRaw?.series.some((s) => s.id === "timing" && s.unit === "raw") && (
               <p className="fine">
                 {t.timingByFormula} {formulaText(timingFit)}
               </p>

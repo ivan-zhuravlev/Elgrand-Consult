@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { asUiError, backend, type CheckRecord, type ConnectInfo, type FaultCode, type LoadedRecording, type RecordingInfo, type RecordingMeta, type UiError } from "./api";
 import { Analysis } from "./AnalysisPanel";
 import { Chart, type Lane } from "./Chart";
-import { clock, formatValue } from "./format";
+import { clock, formatValue, localizeMarks } from "./format";
 import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict, type Lang } from "./i18n";
 
@@ -44,7 +44,7 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
   const [recordings, setRecordings] = useState<RecordingInfo[]>([]);
   const [file, setFile] = useState("");
   const [recRaw, setRec] = useState<LoadedRecording | null>(null);
-  const rec = useMemo(() => (recRaw ? calibrateRecording(recRaw, timingFit) : null), [recRaw, timingFit]);
+  const rec = useMemo(() => (recRaw ? localizeMarks(calibrateRecording(recRaw, timingFit), t.systemMarks) : null), [recRaw, timingFit, t]);
   const [lanes, setLanes] = useState<string[]>(DEFAULT_LANES);
   const [checks, setChecks] = useState<CheckRecord[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -250,7 +250,7 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
                 <b>{t.recNote}:</b> {meta.note}
               </p>
             )}
-            {timingFit && rec !== recRaw && (
+            {timingFit && recRaw?.series.some((s) => s.id === "timing" && s.unit === "raw") && (
               <p className="fine">
                 {t.timingByFormula} {formulaText(timingFit)} ({t.timingPoints(timingFit.points.length)})
               </p>

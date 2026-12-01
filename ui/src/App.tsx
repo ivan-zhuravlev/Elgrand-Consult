@@ -69,21 +69,26 @@ export function App() {
   const now = useRef(0);
   const frameTimes = useRef<number[]>([]);
   const dropped = useRef(0);
+  // The backend's stream clock restarts when live data resumes after reading or clearing codes;
+  // this offset keeps the charts' time running on.
+  const clockOffset = useRef(0);
 
   useEffect(() => {
     const subs = [
       backend.onProgress(setProgress),
       backend.onSample((s) => {
-        now.current = s.atMs;
+        if (s.atMs + clockOffset.current < now.current) clockOffset.current = now.current - s.atMs + 100;
+        const at = s.atMs + clockOffset.current;
+        now.current = at;
         dropped.current = s.dropped;
         frameTimes.current.push(performance.now());
         for (const [id, v] of Object.entries(s.values)) {
           latest.current[id] = v;
           let h = history.current.get(id);
           if (!h) history.current.set(id, (h = { t: [], v: [] }));
-          h.t.push(s.atMs);
+          h.t.push(at);
           h.v.push(v);
-          while (h.t.length && h.t[0] < s.atMs - HISTORY_MS) {
+          while (h.t.length && h.t[0] < at - HISTORY_MS) {
             h.t.shift();
             h.v.shift();
           }
@@ -130,6 +135,7 @@ export function App() {
     latest.current = {};
     history.current = new Map();
     now.current = 0;
+    clockOffset.current = 0;
     dropped.current = 0;
     frameTimes.current = [];
   };

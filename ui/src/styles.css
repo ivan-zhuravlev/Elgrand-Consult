@@ -472,6 +472,8 @@ button:disabled {
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  /* Fixed row height: tiles must not jump as values, verdicts and charts change. */
+  grid-auto-rows: 232px;
   gap: 12px;
 }
 
@@ -483,7 +485,8 @@ button:disabled {
   background: var(--card);
   border: 1px solid var(--line);
   border-top: 3px solid var(--navy);
-  min-height: 132px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .tile-bits {
@@ -1570,6 +1573,8 @@ table.pins td.num {
 .report-sheet {
   width: 186mm;
   flex: none;
+  /* Grow with the content; stretching to the window height let the content spill off the sheet. */
+  align-self: flex-start;
   margin: 24px auto;
   padding: 14mm 12mm;
   background: #fff;
@@ -2018,4 +2023,47 @@ table.pins td.num {
 
 .bundle .fine {
   margin: 6px 0 0;
+}
+
+.tile .norms {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
+}
+
+.tile .spark {
+  flex: none;
+}
+
+.cold-note {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--navy);
+  font-size: 13px;
+}
+
+/* In a tile, the verdict sits at the right of the first line; specs for another engine state take
+   one line, the one for the current state is shown in full. */
+.tile .norm {
+  display: block;
+}
+
+.tile .norm em {
+  float: right;
+  margin-left: 6px;
+}
+
+.tile .norm.otherState {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mark-placed {
+  font-size: 12.5px;
+  color: var(--navy);
+  font-weight: 600;
 }

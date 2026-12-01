@@ -131,7 +131,7 @@ export function Codes({ at, generic = false, t, lang, codes, busy, latest, units
           ))}
         </ul>
       )}
-      <p className={at || generic ? "fine unverified" : "fine"}>{at ? t.atCodesNote : generic ? t.genericCodesNote : t.codesNote}</p>
+      {(at || generic) && <p className="fine unverified">{at ? t.atCodesNote : t.genericCodesNote}</p>}
     </div>
   );
 }

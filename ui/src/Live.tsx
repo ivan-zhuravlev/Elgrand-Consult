@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ParamInfo, Reference } from "./api";
 import { bitsOf, clock, formatValue } from "./format";
@@ -98,11 +98,11 @@ function Norms({ t, p, ctx }: { t: Dict; p: ParamInfo; ctx: NormCtx }) {
         const v = verdict(r, ctx.latest, ctx.history, ctx.now);
         const cond = [t.states[r.state], r.warm ? t.warm : null, r.note ? t.notes[r.note] : null].filter(Boolean).join(", ");
         return (
-          <li key={i} className={`norm ${v}`} title={`${t.manualSource} ${t.page(r.page)}`}>
-            <span className="norm-text">
-              {cond}: <b>{refText(t, r, p.unit)}</b> <small>{t.page(r.page)}</small>
+          <li key={i} className={`norm ${v}`}>
+            <span className="norm-text" title={`${cond}: ${refText(t, r, p.unit)}`}>
+              {cond}: <b>{refText(t, r, p.unit)}</b>
             </span>
-            {v !== "info" && v !== "otherState" && <em>{t.verdicts[v]}</em>}
+            {v !== "info" && v !== "otherState" && <em title={v === "cold" ? t.coldHint : undefined}>{t.verdicts[v]}</em>}
           </li>
         );
       })}
@@ -183,9 +183,20 @@ export function Live(props: Props) {
   const unknown = params.filter((p) => p.id.startsWith("reg_"));
   const started = Object.keys(latest).length > 0;
   const [mark, setMark] = useState("");
+  // Shown for a few seconds after a mark is put, so it is clear the press worked.
+  const [placed, setPlaced] = useState<{ text: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!placed) return;
+    const id = window.setTimeout(() => setPlaced(null), 3000);
+    return () => window.clearTimeout(id);
+  }, [placed]);
   const submitMark = (text: string) => {
-    if (!text.trim()) return;
-    props.onMark(text.trim());
+    const m = text.trim();
+    if (!m) return;
+    // The same mark again within 2 s is a repeated press, not a new event.
+    if (placed && placed.text === m && Date.now() - placed.at < 2000) return;
+    props.onMark(m);
+    setPlaced({ text: m, at: Date.now() });
     setMark("");
   };
 
@@ -253,11 +264,19 @@ export function Live(props: Props) {
               {q}
             </button>
           ))}
+          {placed && (
+            <span className="mark-placed" role="status">
+              ✓ {t.markPlaced(placed.text, clock(now))}
+            </span>
+          )}
         </form>
       )}
 
       {!started && !live && <p className="empty big">{t.waiting}</p>}
 
+      {started && latest.coolant !== undefined && latest.coolant < 80 && (
+        <p className="cold-note">{t.coldNote(Math.round(latest.coolant))}</p>
+      )}
       <div className="tiles">
         {fast.map((p) => (
           <Tile key={p.id} t={t} p={p} value={latest[p.id]} series={history.get(p.id)} now={now} ctx={{ latest, history, now }} />

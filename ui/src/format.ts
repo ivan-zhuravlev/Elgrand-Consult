@@ -36,3 +36,9 @@ export function clock(ms: number): string {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/// Marks the program itself writes into recordings, shown in the UI language.
+export function localizeMarks<R extends { marks: { t: number; text: string }[] }>(rec: R, names: Record<string, string>): R {
+  if (!rec.marks.some((m) => m.text in names)) return rec;
+  return { ...rec, marks: rec.marks.map((m) => (m.text in names ? { ...m, text: names[m.text] } : m)) };
+}

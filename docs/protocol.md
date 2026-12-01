@@ -126,7 +126,11 @@ yet. The ECU can answer `FE` for registers it does not have.
 | 22,23 | Injection time, bank 2 | (MSB·256+LSB) / 100 ms | 4.17 ms idle |
 
 Registers the E50 answers that are not in the generic table: `3B`, `3D`–`40`, `43`–`47`. They are
-recorded raw; their meaning is **unknown**.
+recorded raw; their meaning is **unknown**. Car, 2026-12-01: with codes 21 and 34 stored they read
+20, 2, 2, 100, 122, 25, 100, 0, 117, 124 and did not change over 18 minutes of warm-up; the first
+read after clearing the codes (`C1`) gave `55` in all ten, and they stayed `55` after a reconnect.
+`55` is the "no malfunction" value, so this is probably self-diagnosis memory (data stored with the
+codes), not sensors — **unconfirmed**.
 
 Bit names inside `13`, `1E`, `1F`, `21` beyond the ones above are **unconfirmed** for the E50 and
 are shown as "bit n".
@@ -176,7 +180,9 @@ order ([MAN] p. 195), listed in the app's Reference page.
 |---|---|
 | Ignition timing formula (register 16) | Timing light at warm idle; compare with the raw value. |
 | Battery formula (register 0C) | Multimeter on the battery at the same moment. |
-| Bank 2 front O2 flat at ~0.3 V | Record again warm (> 80 °C) at idle and 2000 rpm; [MAN] expects 0–0.3 ↔ 0.5–1 V. The E50 manual names sensors left (terminal 55, code 33) and right (terminal 29, code 53); PLMS calls 0A "RH", so 0A is probably the right side — **unconfirmed**: unplug one sensor at idle and see which register drops. |
-| Undocumented registers 3B, 3D–40, 43–47 | Record while changing one thing at a time (A/C, lights, gear, warm-up). |
+| Which O2 is which (09, 0A) | Car, 2026-12-01: both switch (0–0.9 V; at 2000 rpm 8 and 9 switches in 10 s), so the earlier "bank 2 flat" is gone. Sides: the manual names left (terminal 55, code 33) and right (terminal 29, code 53); PLMS calls 0A "RH" — **unconfirmed**: back-probe terminals 55 and 29 at warm idle and compare. |
+| Undocumented registers 3B, 3D–40, 43–47 | Probably self-diagnosis memory (see §6). Check: let a code be stored again and see whether they change from `55`. |
+| Does `C1` reset anything else? | Car, 2026-12-01: self-learning (registers 1C, 1D) unchanged across the clear (94 / 102); registers 3B–47 became `55`. |
+| Vehicle speed formula (register 0B) | Compare with GPS or the speedometer while driving. |
 | E50 reference values | Done for idle speed, timing, MAF, TPS, O2 from [MAN] — `docs/e50-reference.md`. |
 | A/T ECU over Consult (§9) | Connect with unit = A/T at the car: does it answer `EA`? Record codes raw and compare with the POWER-lamp result. |
