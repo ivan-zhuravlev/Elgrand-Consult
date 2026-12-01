@@ -1,6 +1,7 @@
 // Interface texts in Russian and English. Param ids, units, bit meanings and error kinds
 // come from the backend; everything shown to the user is translated here.
 
+import { getAdvanced } from "./advanced";
 import { ja } from "./i18n-ja";
 
 export type Lang = "ru" | "en" | "ja";
@@ -245,7 +246,40 @@ const ru = {
   source: "Источник",
   simulated: "Симулятор (запись)",
   disconnect: "Отключиться",
-  tabs: { live: "Живые данные", trends: "Графики", wizard: "Диагностика за 10 минут", accel: "Замер разгона", codes: "Коды неисправностей", checks: "Проверки" },
+  tabs: { live: "Живые данные", trends: "Графики", wizard: "Диагностика за 10 минут", accel: "Замер разгона", advanced: "Для продвинутых", codes: "Коды неисправностей", checks: "Проверки" },
+  adv: {
+    title: "Для продвинутых",
+    intro: "Здесь меняется только то, как программа читает и показывает данные. В блок ничего не записывается: регистры читаются той же командой, что и всё остальное.",
+    monitor: "Монитор регистров",
+    monitorHint: "Регистры без расшифровки — как есть: число, hex и биты. Своя формула превращает байт в величину с названием и единицей; она действует на плитках, графиках, в записях и отчёте. Формула ваша — программа её не проверяет.",
+    noRegs: "У этого блока нет регистров без расшифровки. Добавьте свои ниже.",
+    register: "Регистр",
+    bits: "биты 7…0",
+    yourFormula: "Ваша формула",
+    addFormula: "Формула…",
+    editFormula: "Изменить",
+    formulaFor: "Формула для регистра",
+    name: "Название",
+    byte: "байт",
+    unit: "ед.",
+    preview: (raw: number, v: string) => `сейчас: ${raw} → ${v}`,
+    removeFormula: "Убрать формулу",
+    addRegs: "Читать ещё регистры",
+    add: "Добавить",
+    badRegs: "Нужны номера регистров в hex (00–FE), через пробел. F0 и FF нельзя: это команда старта и байт кадра.",
+    reading: "читается",
+    notGiven: "блок не отдаёт",
+    nextConnect: "при следующем подключении",
+    addHint: "Программа проверит при подключении, отдаёт ли блок эти регистры, и будет читать их как байты (до 20 штук). Чтение безопасно — это та же команда 5A, что и для остальных параметров.",
+    fastTitle: "Быстрый список",
+    fastHint: "Эти параметры опрашиваются постоянно; остальные — по очереди, раз в несколько секунд. Чем меньше регистров в быстром списке, тем больше кадров в секунду.",
+    used: (n: number, max: number) => `Занято регистров: ${n} из ${max}`,
+    tooMany: "лишние не войдут в быстрый список и будут опрашиваться по очереди",
+    fastDefault: "Вернуть как было",
+    restart: "Перезапустить живые данные",
+    appliesRestart: "Новый список заработает после перезапуска живых данных.",
+    appliesStart: "Новый список заработает при следующем «Старт».",
+  },
   accel: {
     title: "Замер разгона",
     warning: "Только на закрытой площадке, не на дорогах общего пользования. Датчик скорости грубый, а формула скорости из блока ещё не сверена с GPS (вкладка «Проверки» → «Скорость»): результат — ориентир для сравнения «до и после», а не точный замер.",
@@ -751,7 +785,40 @@ const en: Dict = {
   source: "Source",
   simulated: "Simulator (recording)",
   disconnect: "Disconnect",
-  tabs: { live: "Live data", trends: "Charts", wizard: "Diagnostics in 10 min", accel: "Acceleration", codes: "Fault codes", checks: "Checks" },
+  tabs: { live: "Live data", trends: "Charts", wizard: "Diagnostics in 10 min", accel: "Acceleration", advanced: "Advanced", codes: "Fault codes", checks: "Checks" },
+  adv: {
+    title: "Advanced",
+    intro: "Only how the app reads and shows data changes here. Nothing is written to the unit: registers are read with the same command as everything else.",
+    monitor: "Register monitor",
+    monitorHint: "Registers with no known meaning, as they are: number, hex and bits. Your own formula turns the byte into a named value with a unit; it applies on the tiles, charts, recordings and report. The formula is yours — the app does not check it.",
+    noRegs: "This unit has no undecoded registers. Add your own below.",
+    register: "Register",
+    bits: "bits 7…0",
+    yourFormula: "Your formula",
+    addFormula: "Formula…",
+    editFormula: "Edit",
+    formulaFor: "Formula for register",
+    name: "Name",
+    byte: "byte",
+    unit: "unit",
+    preview: (raw: number, v: string) => `now: ${raw} → ${v}`,
+    removeFormula: "Remove formula",
+    addRegs: "Read more registers",
+    add: "Add",
+    badRegs: "Register numbers in hex (00–FE), separated by spaces. F0 and FF are not allowed: they are the start command and the frame byte.",
+    reading: "being read",
+    notGiven: "the unit does not give it",
+    nextConnect: "on the next connection",
+    addHint: "On connecting, the app checks whether the unit gives these registers and reads them as bytes (up to 20). Reading is safe — it is the same 5A command as for the other params.",
+    fastTitle: "Fast list",
+    fastHint: "These params are read all the time; the rest take turns every few seconds. The fewer registers in the fast list, the more frames per second.",
+    used: (n: number, max: number) => `Registers used: ${n} of ${max}`,
+    tooMany: "the extra ones do not fit and will take turns with the rest",
+    fastDefault: "Back to default",
+    restart: "Restart live data",
+    appliesRestart: "The new list takes effect when live data restarts.",
+    appliesStart: "The new list takes effect at the next Start.",
+  },
   accel: {
     title: "Acceleration test",
     warning: "Closed area only, never on public roads. The speed sensor is coarse and the unit's speed formula has not been checked against GPS yet (Checks → Speed): use the result to compare before and after, not as a precise measurement.",
@@ -1051,6 +1118,9 @@ export function saveLang(lang: Lang) {
 }
 
 export function paramName(t: Dict, id: string): string {
+  // A raw register the user named in the advanced section.
+  const own = getAdvanced().formulas[id]?.name;
+  if (own) return own;
   if (id.startsWith("reg_")) return t.register(`0x${id.slice(4)}`);
   return t.params[id] ?? id;
 }

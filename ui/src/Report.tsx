@@ -8,6 +8,7 @@ import { Analysis } from "./AnalysisPanel";
 import { Chart, type Lane } from "./Chart";
 import { clock, formatValue, localizeMarks } from "./format";
 import { speedFactor, useSpeedCal } from "./speedCal";
+import { formulaRecording, useAdvanced } from "./advanced";
 import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict, type Lang } from "./i18n";
 
@@ -43,10 +44,11 @@ function checkSummary(t: Dict, c: CheckRecord): string {
 export function Report({ t, lang, conn, codes, onError }: Props) {
   const timingFit = activeFit(useTimingCal());
   const speedK = speedFactor(useSpeedCal());
+  const adv = useAdvanced();
   const [recordings, setRecordings] = useState<RecordingInfo[]>([]);
   const [file, setFile] = useState("");
   const [recRaw, setRec] = useState<LoadedRecording | null>(null);
-  const rec = useMemo(() => (recRaw ? localizeMarks(calibrateRecording(recRaw, timingFit, speedK), t.systemMarks) : null), [recRaw, timingFit, speedK, t]);
+  const rec = useMemo(() => (recRaw ? localizeMarks(formulaRecording(calibrateRecording(recRaw, timingFit, speedK), adv.formulas), t.systemMarks) : null), [recRaw, timingFit, speedK, adv.formulas, t]);
   const [lanes, setLanes] = useState<string[]>(DEFAULT_LANES);
   const [checks, setChecks] = useState<CheckRecord[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());

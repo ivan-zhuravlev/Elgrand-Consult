@@ -2990,3 +2990,96 @@ label.tyre input {
   color: var(--muted);
   font-weight: 500;
 }
+
+/* Advanced section */
+.advanced-page {
+  max-width: 1000px;
+}
+.advanced-page h2 {
+  margin: 0 0 6px;
+  color: var(--navy);
+}
+.adv-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--navy);
+  padding: 14px 18px;
+  margin: 14px 0;
+}
+.adv-card h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  color: var(--navy);
+}
+.adv-card h4 {
+  margin: 14px 0 6px;
+  font-size: 14px;
+}
+.adv-regs {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+.adv-regs th,
+.adv-regs td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.adv-regs th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.adv-regs .bits {
+  letter-spacing: 1px;
+}
+.adv-formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  background: var(--paper-2);
+  font-size: 14px;
+}
+.adv-formula input {
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  width: 70px;
+}
+.adv-formula label input {
+  width: 180px;
+  margin-left: 6px;
+}
+.adv-formula .adv-unit {
+  width: 60px;
+  margin-left: 6px;
+}
+.adv-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adv-add input {
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  width: 200px;
+}
+.adv-extra {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 14px;
+}
+.readout.bad {
+  color: var(--red);
+}
+.adv-extra li button {
+  margin-left: 6px;
+}

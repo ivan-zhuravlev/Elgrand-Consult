@@ -6,6 +6,7 @@ import { Chart, type Lane } from "./Chart";
 import { DUTY, withDuty } from "./derived";
 import { clock, formatValue, localizeMarks } from "./format";
 import { speedFactor, useSpeedCal } from "./speedCal";
+import { formulaRecording, useAdvanced } from "./advanced";
 import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict } from "./i18n";
 
@@ -36,9 +37,10 @@ function size(bytes: number) {
 export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onError }: Props) {
   const timingFit = activeFit(useTimingCal());
   const speedK = speedFactor(useSpeedCal());
+  const adv = useAdvanced();
   const [list, setList] = useState<RecordingInfo[] | null>(null);
   const [recRaw, setRec] = useState<LoadedRecording | null>(null);
-  const rec = useMemo(() => (recRaw ? localizeMarks(calibrateRecording({ ...recRaw, series: withDuty(recRaw.series) }, timingFit, speedK), t.systemMarks) : null), [recRaw, timingFit, speedK, t]);
+  const rec = useMemo(() => (recRaw ? localizeMarks(formulaRecording(calibrateRecording({ ...recRaw, series: withDuty(recRaw.series) }, timingFit, speedK), adv.formulas), t.systemMarks) : null), [recRaw, timingFit, speedK, adv.formulas, t]);
   const [chosen, setChosen] = useState<string[]>(DEFAULT_LANES);
   const [view, setView] = useState<[number, number]>([0, 1]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
   const [cmpMeta, setCmpMeta] = useState<RecordingMeta>({});
   const [cmpFile, setCmpFile] = useState("");
   const [cmpRaw, setCmp] = useState<LoadedRecording | null>(null);
-  const cmp = useMemo(() => (cmpRaw ? localizeMarks(calibrateRecording({ ...cmpRaw, series: withDuty(cmpRaw.series) }, timingFit, speedK), t.systemMarks) : null), [cmpRaw, timingFit, speedK, t]);
+  const cmp = useMemo(() => (cmpRaw ? localizeMarks(formulaRecording(calibrateRecording({ ...cmpRaw, series: withDuty(cmpRaw.series) }, timingFit, speedK), adv.formulas), t.systemMarks) : null), [cmpRaw, timingFit, speedK, adv.formulas, t]);
   const [offsetMs, setOffsetMs] = useState(0);
   const [markA, setMarkA] = useState("");
   const [markB, setMarkB] = useState("");

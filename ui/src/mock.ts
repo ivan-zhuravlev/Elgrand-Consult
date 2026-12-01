@@ -73,6 +73,7 @@ const info: ConnectInfo = {
     evidence: id === "tps" ? ("car" as const) : ["rpm", "maf_b1", "o2_b1"].includes(id) ? ("manual" as const) : null,
     refs: REFS.filter((r) => r.param === id),
     fast: FAST.includes(id),
+    regs: ["rpm", "maf_b1", "inj_b1", "inj_b2"].includes(id) ? 2 : 1,
     bits: BITS[id] ?? [],
   })),
   missing: ["rpm_ref", "maf_b2", "iat"],

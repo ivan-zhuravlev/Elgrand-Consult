@@ -66,6 +66,7 @@ log (Advanced → exchange log) — that is how its specs can be added.
 | **Unit finder** | Tries to connect to the units whose connect byte is published (A/T, S-HICAS, air conditioning, engine) and shows which answered |
 | **Acceleration test** | 0–60, 0–100, 60–100, 80–120 km/h or your own range; a guide for comparing before and after |
 | **Speed** | Checked against GPS; correction for non-stock wheels — from tyre sizes or a factor |
+| **Advanced** | Register monitor (dec/hex/bits), your own formulas for registers, extra registers to read, your own fast list — all read-only |
 | **Link** | If the cable slips out, the app gets the link back by itself (up to a minute) and keeps the same recording |
 | **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages; clearing codes with confirmation, saved to the log first |

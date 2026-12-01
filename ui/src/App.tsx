@@ -25,9 +25,11 @@ import { AppLog } from "./AppLog";
 import { Drive } from "./Drive";
 import { Wizard } from "./Wizard";
 import { Accel } from "./Accel";
+import { Advanced } from "./Advanced";
 import { LONG_HISTORY_MS, Trends } from "./Trends";
 import { activeAlarms, useAlarms, useAlarmSound } from "./alarms";
 import { speedFactor, useSpeedCal } from "./speedCal";
+import { formulaLive, formulaParams, getAdvanced, useAdvanced } from "./advanced";
 import { addVg33ePart, vg33eParts } from "./vg33eParts";
 import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
 
@@ -47,7 +49,7 @@ export function App() {
   const [drive, setDrive] = useState(false);
   // The last mark put with F1–F4, so the screen in front of the user can confirm it.
   const [keyMark, setKeyMark] = useState<{ text: string; n: number } | null>(null);
-  const [tab, setTab] = useState<"live" | "trends" | "wizard" | "accel" | "codes" | "checks">("live");
+  const [tab, setTab] = useState<"live" | "trends" | "wizard" | "accel" | "codes" | "checks" | "advanced">("live");
   const [live, setLive] = useState(false);
   const [record, setRecord] = useState(true);
   const [recordingFile, setRecordingFile] = useState<string | null>(null);
@@ -58,6 +60,7 @@ export function App() {
   const timingCal = useTimingCal();
   const { alarms, sound } = useAlarms();
   const speedK = speedFactor(useSpeedCal());
+  const adv = useAdvanced();
 
   // Script errors go to the program log, so a problem at the car can be traced afterwards.
   useEffect(() => {
@@ -187,7 +190,7 @@ export function App() {
     setCodes(null);
     setNotice(null);
     lastConnect.current = [source, opts];
-    const info = await run(() => backend.connect(source, { ...opts, vg33eParts: vg33eParts() }));
+    const info = await run(() => backend.connect(source, { ...opts, vg33eParts: vg33eParts(), extraRegs: getAdvanced().extraRegs }));
     if (info) {
       setConn(info);
       setTab("live");
@@ -216,7 +219,7 @@ export function App() {
     resetData();
     setLink(null);
     setNotice(null);
-    const file = await run(() => backend.startLive(forceRecord || record));
+    const file = await run(() => backend.startLive(forceRecord || record, getAdvanced().fast));
     if (file !== undefined) {
       setLive(true);
       setRecordingFile(file);
@@ -265,10 +268,14 @@ export function App() {
 
   // The timing formula applies only where the unit shows timing raw (E50).
   const fit = conn?.params.some((p) => p.id === "timing" && p.unit === "raw") ? activeFit(timingCal) : null;
-  const [liveLatest, liveHistory] = calibrateLive(latest.current, history.current, fit, speedK);
-  const longLive = tab === "trends" ? calibrateLive(latest.current, longHistory.current, fit, speedK)[1] : longHistory.current;
+  const [liveLatest, liveHistory] = formulaLive(...calibrateLive(latest.current, history.current, fit, speedK), adv.formulas);
+  const longLive = tab === "trends" ? formulaLive(...calibrateLive(latest.current, longHistory.current, fit, speedK), adv.formulas)[1] : longHistory.current;
 
   const alarmed = live ? activeAlarms(alarms, liveLatest) : [];
+  // Params as shown: degrees once timing is calibrated, the user's units and fast list.
+  const shownParams = conn
+    ? formulaParams(calibrateParams(conn.params, fit), adv.formulas).map((p) => (adv.fast ? { ...p, fast: adv.fast.includes(p.id) } : p))
+    : [];
 
   // F1–F4 put the quick marks while recording, on any screen.
   const quickMark = useRef<(i: number) => void>(() => undefined);
@@ -368,7 +375,7 @@ export function App() {
       {drive && conn && (
         <Drive
           t={t}
-          params={calibrateParams(conn.params, fit)}
+          params={shownParams}
           latest={liveLatest}
           now={now.current}
           live={live}
@@ -434,7 +441,7 @@ export function App() {
               {conn.traceFile && <p className="fine">{t.traceOn(conn.traceFile)}</p>}
             </div>
             <nav className="tabs">
-              {(conn.unit === "at" || !conn.recognized ? (["live", "trends", "codes"] as const) : (["live", "trends", "wizard", "accel", "codes", "checks"] as const)).map((k) => (
+              {(conn.unit === "at" || !conn.recognized ? (["live", "trends", "codes", "advanced"] as const) : (["live", "trends", "wizard", "accel", "codes", "checks", "advanced"] as const)).map((k) => (
                 <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
                   <span>{t.tabs[k]}</span>
                   {k === "codes" && codes && codes.length > 0 && <em>{codes.length}</em>}
@@ -451,7 +458,7 @@ export function App() {
             {tab === "live" ? (
               <Live
                 t={t}
-                params={calibrateParams(conn.params, fit)}
+                params={shownParams}
                 missing={conn.missing}
                 latest={liveLatest}
                 history={liveHistory}
@@ -470,7 +477,7 @@ export function App() {
             ) : tab === "trends" ? (
               <Trends
                 t={t}
-                params={calibrateParams(conn.params, fit)}
+                params={shownParams}
                 history={longLive}
                 marks={marks.current}
                 onError={setError}
@@ -510,6 +517,15 @@ export function App() {
                 recordingFile={recordingFile}
                 onMark={(text) => void addMark(text)}
                 onStart={() => void startLive()}
+              />
+            ) : tab === "advanced" ? (
+              <Advanced
+                t={t}
+                params={conn.params}
+                missing={conn.missing}
+                latest={latest.current}
+                live={live}
+                onRestartLive={() => void stopLive().then(() => startLive())}
               />
             ) : tab === "codes" ? (
               <Codes

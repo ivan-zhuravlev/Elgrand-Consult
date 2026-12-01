@@ -37,6 +37,15 @@ struct Session {
     init_byte: u8,
     /// The A/T unit (its init byte differs).
     at: bool,
+    /// Params in the fast list: the profile's, or the user's choice (advanced section).
+    fast: Vec<String>,
+}
+
+impl Session {
+    fn plan(&self) -> Plan {
+        let fast: Vec<&str> = self.fast.iter().map(String::as_str).collect();
+        Plan::new(&self.params, &fast)
+    }
 }
 
 enum Conn {
@@ -159,6 +168,8 @@ pub struct ParamInfo {
     unit: &'static str,
     evidence: Option<Evidence>,
     fast: bool,
+    /// Registers it takes in a list (the fast list holds at most 20).
+    regs: usize,
     bits: Vec<BitInfo>,
     refs: Vec<Reference>,
 }
@@ -380,6 +391,7 @@ pub async fn connect(
     full_check: bool,
     trace: bool,
     vg33e_parts: Option<Vec<String>>,
+    extra_regs: Option<Vec<u8>>,
 ) -> CmdResult<ConnectInfo> {
     let at = unit.as_deref() == Some("at");
     crate::applog::event(
@@ -464,6 +476,14 @@ pub async fn connect(
         .iter()
         .flat_map(|p| p.regs.iter().copied())
         .collect();
+    // Registers the user added in the advanced section, shown as raw bytes. Read only (`5A`);
+    // `F0` and `FF` are left out, as they are also the start command and the frame byte.
+    let extras: BTreeSet<u8> = extra_regs
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| !all.contains(r) && *r != cmd_start() && *r != 0xFF)
+        .take(20)
+        .collect();
     let cache_key = part_number.as_ref().filter(|_| !simulated);
     let cached = cache_key
         .and_then(|k| cache_load(&app).remove(k))
@@ -484,11 +504,17 @@ pub async fn connect(
     if let (Some(key), false) = (cache_key, from_cache) {
         cache_store(&app, key, &supported);
     }
+    // The user's registers are probed every time (few, and the cache only keeps the profile's).
+    let mut supported = supported;
+    if !extras.is_empty() {
+        supported.extend(probe_all(&mut ecu, &extras, &progress)?);
+    }
 
     let (params, missing): (Vec<Param>, Vec<Param>) = profile
         .params
         .iter()
         .cloned()
+        .chain(extras.iter().map(|&r| Param::raw(r)))
         .partition(|p| p.regs.iter().all(|r| supported.contains(r)));
     let info = ConnectInfo {
         unit: if at { "at" } else { "engine" },
@@ -510,6 +536,7 @@ pub async fn connect(
                 evidence: profile.evidence(&p.id),
                 refs: profile.references_for(&p.id).copied().collect(),
                 fast: profile.fast.contains(&p.id.as_str()),
+                regs: p.regs.len(),
                 bits: profile
                     .bits
                     .iter()
@@ -537,7 +564,6 @@ pub async fn connect(
     );
     *conn = Conn::Ready(Box::new(Session {
         ecu,
-        profile,
         params,
         source,
         simulated,
@@ -545,6 +571,8 @@ pub async fn connect(
         part_hex: part.as_ref().map(|p| p.hex()),
         init_byte,
         at,
+        fast: profile.fast.iter().map(|s| s.to_string()).collect(),
+        profile,
     }));
     Ok(info)
 }
@@ -703,11 +731,15 @@ fn restore_link(session: &mut Session, stop: &AtomicBool, limit: Duration) -> bo
     false
 }
 
+const fn cmd_start() -> u8 {
+    consult::ecu::cmd::START
+}
+
 fn spawn_live(app: AppHandle, mut session: Box<Session>, rec: SharedRecorder) -> Conn {
     let stop = Arc::new(AtomicBool::new(false));
     let stop_flag = Arc::clone(&stop);
     let join = std::thread::spawn(move || {
-        let plan = Plan::new(&session.params, session.profile.fast);
+        let plan = session.plan();
         loop {
             let result = live::run(&mut session.ecu, &plan, Pace::default(), |s| {
                 if let Ok(mut guard) = rec.lock() {
@@ -796,17 +828,26 @@ pub async fn start_live(
     app: AppHandle,
     state: State<'_, AppState>,
     record: bool,
+    fast: Option<Vec<String>>,
 ) -> CmdResult<Option<String>> {
     let mut conn = lock(&state.conn)?;
     if matches!(*conn, Conn::Live { .. }) {
         return Ok(None);
     }
-    let Conn::Ready(session) = std::mem::replace(&mut *conn, Conn::None) else {
+    let Conn::Ready(mut session) = std::mem::replace(&mut *conn, Conn::None) else {
         return Err(ui_error("not-connected", "not connected"));
+    };
+    // The user's fast list (advanced section): only params this unit gives; empty = the default.
+    session.fast = match fast {
+        Some(ids) if ids.iter().any(|id| session.params.iter().any(|p| &p.id == id)) => ids
+            .into_iter()
+            .filter(|id| session.params.iter().any(|p| &p.id == id))
+            .collect(),
+        _ => session.profile.fast.iter().map(|s| s.to_string()).collect(),
     };
     let mut file = None;
     if record {
-        let plan = Plan::new(&session.params, session.profile.fast);
+        let plan = session.plan();
         match open_recorder(&app, &session, &plan) {
             Ok(r) => {
                 file = Some(r.file.clone());
@@ -1043,6 +1084,7 @@ mod tests {
             part_hex: None,
             init_byte,
             at: false,
+            fast: Vec::new(),
         }
     }
 

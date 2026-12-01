@@ -45,6 +45,8 @@ export interface ParamInfo {
   /// "car": checked against a measurement; "manual": recorded values agree with the manual.
   evidence: "car" | "manual" | null;
   fast: boolean;
+  /// Registers it takes in a list; the fast list holds at most 20. Missing in old mocks = 1.
+  regs?: number;
   bits: { bit: number; meaning: string }[];
   refs: Reference[];
 }
@@ -58,6 +60,8 @@ export interface ConnectOptions {
   trace: boolean;
   /// Part numbers the user marked as VG33E.
   vg33eParts?: string[];
+  /// Registers added in the advanced section, read as raw bytes.
+  extraRegs?: number[];
 }
 
 export interface ConnectInfo {
@@ -192,7 +196,8 @@ export interface Backend {
   readCodes(): Promise<FaultCode[]>;
   /// Saves the codes to the checks log, clears them, reads them again. Engine ECU only.
   clearCodes(): Promise<ClearResult>;
-  startLive(record: boolean): Promise<string | null>;
+  /// `fast`: the user's fast list (advanced section), or null for the profile's.
+  startLive(record: boolean, fast?: string[] | null): Promise<string | null>;
   stopLive(): Promise<string | null>;
   addMark(text: string): Promise<number>;
   disconnect(): Promise<string | null>;
@@ -232,7 +237,7 @@ const tauriBackend: Backend = {
   connect: (source, opts) => invoke("connect", { source, ...opts }),
   readCodes: () => invoke("read_codes"),
   clearCodes: () => invoke("clear_codes"),
-  startLive: (record) => invoke("start_live", { record }),
+  startLive: (record, fast) => invoke("start_live", { record, fast: fast ?? null }),
   stopLive: () => invoke("stop_live_data"),
   addMark: (text) => invoke("add_mark", { text }),
   disconnect: () => invoke("disconnect"),

@@ -473,8 +473,10 @@ export function LiveBar(props: LiveBarProps) {
 export function Live(props: Props) {
   const { t, params, latest, history, now, live } = props;
   const fast = params.filter((p) => p.fast);
-  const slow = params.filter((p) => !p.fast && !p.id.startsWith("reg_"));
-  const unknown = params.filter((p) => p.id.startsWith("reg_"));
+  // Raw registers the user gave a formula count as ordinary params.
+  const raw = (p: ParamInfo) => p.id.startsWith("reg_") && p.unit === "raw";
+  const slow = params.filter((p) => !p.fast && !raw(p));
+  const unknown = params.filter(raw);
   const started = Object.keys(latest).length > 0;
   return (
     <div className="live">
