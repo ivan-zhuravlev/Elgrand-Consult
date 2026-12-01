@@ -246,8 +246,9 @@ pub fn elgrand_e50_at() -> Profile {
     }
 }
 
-/// Any other engine ECU (VQ35DE, QD32ETi, ZD30DDTi, an unlisted VG33E): the generic register table,
-/// nothing marked as checked, no reference values. Whatever registers the ECU reports are shown.
+/// Any other engine ECU — another E50 engine (VQ35DE, QD32ETi, ZD30DDTi), an unlisted VG33E or another
+/// Nissan with Consult I: the generic register table, nothing marked as checked, no reference values.
+/// Whatever registers the ECU reports are shown. The vehicle is just "Nissan": it is not known.
 pub fn generic_engine() -> Profile {
     let mut params = params::engine();
     for p in &mut params {
@@ -259,7 +260,7 @@ pub fn generic_engine() -> Profile {
     let e50 = elgrand_e50();
     Profile {
         id: GENERIC_ENGINE,
-        vehicle: "Nissan Elgrand E50",
+        vehicle: "Nissan",
         engine: "",
         part_numbers: &[],
         params,
@@ -300,6 +301,7 @@ mod tests {
         let g = generic_engine();
         assert!(g.references.is_empty() && g.confirmed.is_empty() && g.manual_consistent.is_empty());
         assert_eq!(g.param("timing").map(|t| t.unit), Some("raw"));
+        assert_eq!(g.vehicle, "Nissan");
     }
 
     #[test]

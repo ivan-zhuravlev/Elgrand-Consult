@@ -197,6 +197,7 @@ export const mockBackend: Backend = {
       return {
         ...info,
         partNumber: pn,
+        vehicle: known ? info.vehicle : "Nissan",
         engine: known ? "VG33E" : "",
         recognized: known,
         params: known ? info.params : info.params.filter((p) => !p.id.startsWith("reg_")).map((p) => ({ ...p, refs: [], evidence: null, bits: [] })),

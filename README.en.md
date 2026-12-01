@@ -25,6 +25,14 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 | **VG33E** — reference | Everything: checked on a car, service-manual specs, code descriptions, guided checks, automatic analysis |
 | VQ35DE, QD32ETi, ZD30DDTi | Not checked on a car yet. If the ECU uses the 14-pin Consult connector, the app should read the part number, the codes (as numbers) and live data — every parameter the ECU reports, without specs. QD32ETi codes are listed in Reference |
 
+**Other Nissans with Consult I.** The app speaks the generic Consult I protocol, so it should also
+work with the engine ECU of other Nissan and Infiniti cars that have the grey 14-pin Consult
+connector (roughly 1989–2001): part number, codes (as numbers) and live data from the generic
+Nissan register table. Such an ECU shows up as "Nissan — engine not recognized", without specs,
+code descriptions, checks or automatic analysis — those are written for the Elgrand E50 with the
+VG33E. The app has not been tested on other cars, and parameter names may not match. Cars from
+2000 on that use Consult II (even with the same connector) will not work.
+
 The app recognizes a VG33E by its ECU part number. If yours is a VG33E with a different number, press
 **"This is a VG33E — turn the specs on"**; the app remembers that number. Tried it on another engine?
 Tell us in [Issues](https://github.com/ivan-zhuravlev/Elgrand-Consult/issues) and attach an exchange
