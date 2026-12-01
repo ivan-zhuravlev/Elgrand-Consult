@@ -172,6 +172,16 @@ const checks: CheckRecord[] = [
   { at: "2026-11-30T17:55:12+07:00", check: "timing", summary: "УОЗ: стробоскоп 15°, сырое 55", recording: null, data: { degrees: 15, raw: 55, rpm: 700 } },
 ];
 
+// The preview's sample recording title and note follow the UI language (they are user text in the app).
+const demoLang = () => (["en", "ja"].includes(document.documentElement.lang) ? document.documentElement.lang : "ru") as "ru" | "en" | "ja";
+const DEMO_TITLE = { ru: "прогрев", en: "warm-up", ja: "暖機" };
+const DEMO_NOTE = {
+  ru: "Неровный ХХ после прогрева; заменили свечи 25.11.",
+  en: "Rough idle once warm; spark plugs replaced on 25 Nov.",
+  ja: "暖機後のアイドリングが不安定。11月25日にプラグ交換。",
+};
+const isDemo = (file: string) => Object.values(DEMO_TITLE).some((t) => file.includes(t));
+
 let recordings: RecordingInfo[] = [
   { file: "2026-11-30 17-48 Elgrand E50 — прогрев.ecrec", title: "прогрев", startedAt: "2026-11-30T17:48:03+07:00", durationMs: 240_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 812_000, cutOff: false },
   { file: "2026-11-30 17-21 Elgrand E50.ecrec", title: null, startedAt: "2026-11-30T17:21:40+07:00", durationMs: 95_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 301_000, cutOff: true },
@@ -238,7 +248,8 @@ export const mockBackend: Backend = {
     return null;
   },
   async listRecordings() {
-    return recordings;
+    const t = DEMO_TITLE[demoLang()];
+    return recordings.map((r) => (r.title === DEMO_TITLE.ru ? { ...r, title: t, file: r.file.replace(DEMO_TITLE.ru, t) } : r));
   },
   async loadRecording(file) {
     await sleep(150);
@@ -266,7 +277,7 @@ export const mockBackend: Backend = {
     return checks;
   },
   async getMeta(file) {
-    return metas.get(file) ?? (file.includes("прогрев") ? { note: "Неровный ХХ после прогрева; заменили свечи 25.11." } : {});
+    return metas.get(file) ?? (isDemo(file) ? { note: DEMO_NOTE[demoLang()] } : {});
   },
   async setMeta(file, meta) {
     metas.set(file, meta);
