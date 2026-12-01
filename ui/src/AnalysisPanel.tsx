@@ -4,6 +4,7 @@ import { analyze } from "./recordingAnalysis";
 import type { LoadedRecording, ManualSegment } from "./api";
 import { clock } from "./format";
 import type { Dict } from "./i18n";
+import { Icon } from "./Icon";
 
 interface Props {
   t: Dict;
@@ -61,7 +62,7 @@ export function Analysis({ t, rec, onShow, manual = [], view, onManualChange }: 
       <ul className="findings">
         {a.findings.map((f, i) => (
           <li key={i} className={`finding ${f.level}`}>
-            <em>{f.level === "ok" ? "✓" : f.level === "bad" ? "!" : "i"}</em>
+            <Icon kind={f.level === "ok" ? "ok" : f.level === "bad" ? "bad" : "info"} className="finding-icon" />
             <span>
               {f.at && onShow ? (
                 <button className="link" onClick={() => onShow(f.at as [number, number])}>

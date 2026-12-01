@@ -1410,19 +1410,16 @@ table.pins td {
   color: var(--muted);
 }
 
-.cond::before {
-  content: "○";
+.cond .cond-icon {
   position: absolute;
-  left: 4px;
+  left: 2px;
+  top: 0.15em;
+  width: 14px;
+  height: 14px;
 }
 
 .cond.ok {
   color: var(--ink);
-}
-
-.cond.ok::before {
-  content: "●";
-  color: var(--navy);
 }
 
 .step {
@@ -2146,4 +2143,106 @@ table.pins td.num {
   font: 500 9px var(--font-num);
   fill: var(--muted);
   text-anchor: middle;
+}
+
+/* Round status icons (Icon.tsx). */
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+
+.icon .ring {
+  fill: none;
+  stroke: var(--navy);
+  stroke-width: 1.4;
+}
+
+.icon .ring.filled {
+  fill: var(--navy);
+}
+
+.icon .ring.dashed {
+  stroke: var(--muted);
+  stroke-dasharray: 2.2 1.8;
+}
+
+.icon .mark path {
+  fill: none;
+  stroke: var(--navy);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon .mark .dot {
+  fill: var(--navy);
+  stroke: none;
+}
+
+.icon .ring.filled + .mark path {
+  stroke: var(--paper);
+}
+
+.icon .ring.filled + .mark .dot {
+  fill: var(--paper);
+}
+
+.icon-none .mark path {
+  stroke: var(--muted);
+}
+
+.icon-none .mark .dot {
+  fill: var(--muted);
+}
+
+.icon-bad .ring.filled {
+  fill: var(--red);
+  stroke: var(--red);
+}
+
+.icon-pending .ring {
+  stroke: var(--muted);
+}
+
+.badge-icon {
+  cursor: help;
+}
+
+.finding-icon {
+  align-self: flex-start;
+  margin-top: 1px;
+}
+
+.report-sheet .finding-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.icon-info .ring {
+  stroke: var(--muted);
+}
+
+.icon-info .mark path {
+  stroke: var(--muted);
+}
+
+.icon-info .mark .dot {
+  fill: var(--muted);
+}
+
+.view-toggle button svg {
+  width: 14px;
+  height: 11px;
+  display: block;
+  margin: auto;
+}
+
+.view-toggle button svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

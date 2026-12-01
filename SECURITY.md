@@ -28,7 +28,7 @@ GitHub Actions из кода этого репозитория.
 1. **Контрольная сумма.** В описании каждого выпуска указан SHA-256 файла. Сверьте его в PowerShell:
 
    ```powershell
-   Get-FileHash ".\Elgrand Consult 0.13.4.exe" -Algorithm SHA256
+   Get-FileHash ".\Elgrand Consult 0.13.5.exe" -Algorithm SHA256
    ```
 
    Строка `Hash` должна совпасть с указанной в выпуске. Не совпадает — не запускайте.
@@ -36,7 +36,7 @@ GitHub Actions из кода этого репозитория.
 2. **Подтверждение сборки** (для тех, у кого есть [GitHub CLI](https://cli.github.com/)):
 
    ```
-   gh attestation verify "Elgrand Consult 0.13.4.exe" -R ivan-zhuravlev/Elgrand-Consult
+   gh attestation verify "Elgrand Consult 0.13.5.exe" -R ivan-zhuravlev/Elgrand-Consult
    ```
 
    Команда подтверждает, что файл собран GitHub из этого репозитория и не менялся после сборки.
@@ -80,7 +80,7 @@ Download only from [Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/
 1. **Checksum.** Each release lists the file's SHA-256. Compare it in PowerShell:
 
    ```powershell
-   Get-FileHash ".\Elgrand Consult 0.13.4.exe" -Algorithm SHA256
+   Get-FileHash ".\Elgrand Consult 0.13.5.exe" -Algorithm SHA256
    ```
 
    If `Hash` differs from the release page, do not run the file.
@@ -88,7 +88,7 @@ Download only from [Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/
 2. **Build attestation** (with [GitHub CLI](https://cli.github.com/)):
 
    ```
-   gh attestation verify "Elgrand Consult 0.13.4.exe" -R ivan-zhuravlev/Elgrand-Consult
+   gh attestation verify "Elgrand Consult 0.13.5.exe" -R ivan-zhuravlev/Elgrand-Consult
    ```
 
    This confirms the file was built by GitHub from this repository and not changed afterwards.
@@ -117,8 +117,8 @@ do not post details in Issues until it is fixed.
 - **データ。** 記録はすべて `ドキュメント\Elgrand Consult\` に保存され、外部へ送られません。開発者向け zip もフォルダに作られるだけで、送るかどうかはご自身で決めます。
 - **ダウンロードの確認。** [Releases](https://github.com/ivan-zhuravlev/Elgrand-Consult/releases)
   からのみ入手してください。各リリースに記載の SHA-256 を PowerShell の
-  `Get-FileHash ".\Elgrand Consult 0.13.4.exe" -Algorithm SHA256` で照合できます。GitHub CLI があれば
-  `gh attestation verify "Elgrand Consult 0.13.4.exe" -R ivan-zhuravlev/Elgrand-Consult` でビルド元も
+  `Get-FileHash ".\Elgrand Consult 0.13.5.exe" -Algorithm SHA256` で照合できます。GitHub CLI があれば
+  `gh attestation verify "Elgrand Consult 0.13.5.exe" -R ivan-zhuravlev/Elgrand-Consult` でビルド元も
   確認できます。ファイルはまだコード署名されていないため、初回起動時に SmartScreen の警告が出ます。
 - **車内では。** 接続は停車中に。走行中の記録は同乗者が操作してください。
 - **脆弱性の報告。** このリポジトリの **Security → Report a vulnerability** から非公開で送れます。

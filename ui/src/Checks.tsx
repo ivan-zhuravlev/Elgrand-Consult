@@ -10,6 +10,7 @@ import type { Dict, Lang } from "./i18n";
 import type { Series } from "./Live";
 import { engineState, isWarm, lastWindow, o2Swings, stateHeld } from "./norms";
 import { formulaText, refreshTimingCal, setTimingCalEnabled, useTimingCal } from "./timingCal";
+import { Icon } from "./Icon";
 
 interface BodyProps {
   ctx: Ctx;
@@ -47,7 +48,12 @@ const T = {
 };
 
 function Cond({ ok, children }: { ok: boolean; children: ReactNode }) {
-  return <li className={ok ? "cond ok" : "cond"}>{children}</li>;
+  return (
+    <li className={ok ? "cond ok" : "cond"}>
+      <Icon kind={ok ? "done" : "pending"} className="cond-icon" />
+      {children}
+    </li>
+  );
 }
 
 function Verdict({ ok, lang }: { ok: boolean; lang: Lang }) {

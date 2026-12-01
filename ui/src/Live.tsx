@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { ParamInfo, Reference } from "./api";
+import { Icon } from "./Icon";
 import { bitsOf, clock, formatValue } from "./format";
 import { paramName, type Dict } from "./i18n";
 import { lastWindow, o2Swings, verdict } from "./norms";
@@ -110,23 +111,9 @@ function Tacho({ value, unit }: { value: number | undefined; unit: string }) {
 }
 
 function Badge({ t, p }: { t: Dict; p: ParamInfo }) {
-  if (p.evidence === "car")
-    return (
-      <span className="badge ok" title={`${t.confirmed}: ${t.confirmedHint}`}>
-        ✓
-      </span>
-    );
-  if (p.evidence === "manual")
-    return (
-      <span className="badge manual" title={`${t.manualOk}: ${t.manualOkHint}`}>
-        ✓
-      </span>
-    );
-  return (
-    <span className="badge" title={`${t.unconfirmed}: ${t.unconfirmedHint}`}>
-      ?
-    </span>
-  );
+  if (p.evidence === "car") return <Icon kind="car" className="badge-icon" title={`${t.confirmed}: ${t.confirmedHint}`} />;
+  if (p.evidence === "manual") return <Icon kind="manual" className="badge-icon" title={`${t.manualOk}: ${t.manualOkHint}`} />;
+  return <Icon kind="none" className="badge-icon" title={`${t.unconfirmed}: ${t.unconfirmedHint}`} />;
 }
 
 function refText(t: Dict, r: Reference, paramUnit: string): string {
@@ -223,11 +210,16 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
         <span className="tile-name">{paramName(t, p.id)}</span>
         {isRpm && (
           <span className="view-toggle">
-            <button className={view === "chart" ? "on" : ""} onClick={() => pick("chart")} title={t.viewChart}>
-              〜
+            <button className={view === "chart" ? "on" : ""} onClick={() => pick("chart")} title={t.viewChart} aria-label={t.viewChart}>
+              <svg viewBox="0 0 16 12">
+                <path d="M1 9 L4 5 L7 7 L10 2 L15 6" />
+              </svg>
             </button>
-            <button className={view === "tacho" ? "on" : ""} onClick={() => pick("tacho")} title={t.viewTacho}>
-              ◔
+            <button className={view === "tacho" ? "on" : ""} onClick={() => pick("tacho")} title={t.viewTacho} aria-label={t.viewTacho}>
+              <svg viewBox="0 0 16 12">
+                <path d="M2 10 A6 6 0 1 1 14 10" />
+                <path d="M8 10 L11 5" />
+              </svg>
             </button>
           </span>
         )}
@@ -319,13 +311,13 @@ export function Live(props: Props) {
         </div>
         <div className="legend">
           <span>
-            <span className="badge ok">✓</span> {t.legend.car}
+            <Icon kind="car" /> {t.legend.car}
           </span>
           <span>
-            <span className="badge manual">✓</span> {t.legend.manual}
+            <Icon kind="manual" /> {t.legend.manual}
           </span>
           <span>
-            <span className="badge">?</span> {t.legend.none}
+            <Icon kind="none" /> {t.legend.none}
           </span>
         </div>
       </div>
