@@ -1,5 +1,6 @@
 // Fault code tables for the reference page beyond the VG33E list in i18n.ts.
-// QD32ETi and ABS come from tables Ivan sent (2026-11-30); not yet checked against the manual pages.
+// QD32ETi and ABS come from tables Ivan sent (2026-11-30); not yet checked against the manual pages,
+// except ABS codes 12 and 25, which the manual's procedure (pp. 246–247) also names.
 
 import { l, type L } from "./manual";
 
@@ -70,8 +71,8 @@ export const ABS_NOTES: L[] = [
   l("Прежде чем менять датчик, проверьте проводку и контакты.", "Before replacing a sensor, check the wiring and contacts."),
   l("Не все коды используются на всех моделях.", "Not all codes are used on all models."),
   l(
-    "Стирание (по присланному материалу, уточнить разъём): включить зажигание, трижды за секунду замкнуть «контакт 4» на массу, выключить зажигание, затем завести двигатель и проехать. Для какого разъёма указан «контакт 4» — не сказано (в 16-контактном это сама масса).",
-    "Clearing (per the material sent, connector to be confirmed): ignition on, short “pin 4” to ground three times within a second, ignition off, then start and drive. Which connector “pin 4” belongs to is not stated (on the 16-pin it is ground itself).",
+    "Мануал E50 подтверждает код 12 («неисправностей нет») и 25 («обрыв датчика переднего левого колеса»); остальные коды — по присланной таблице, с мануалом не сверены. Как читать и стирать коды — ниже, в разделе ABS.",
+    "The E50 manual confirms code 12 (\"no faults\") and 25 (\"front left wheel sensor open\"); the other codes come from the table sent and are not checked against the manual. How to read and clear the codes is below, in the ABS section.",
   ),
 ];
 

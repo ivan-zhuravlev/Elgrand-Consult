@@ -50,14 +50,14 @@ log (Advanced → exchange log) — that is how its specs can be added.
 
 | | |
 |---|---|
-| **Live data** | Engine speed, MAF, coolant, O2 sensors, throttle, injection, timing and more; charts; reference values on each tile ("OK" / "out of range") |
+| **Live data** | Engine speed, MAF, coolant, O2 sensors, throttle, injection, timing and more; charts (engine speed as a chart or a tachometer); reference values on each tile ("OK" / "out of range") |
 | **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages; clearing codes with confirmation, saved to the log first |
 | **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light (with a formula to convert to degrees), battery against a multimeter, compression |
 | **Recordings** | Every drive is saved automatically; marks on the way; your own note per recording; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
 | **Automatic analysis** | The app finds idle, 2000 rpm and driving in a recording and checks them against the specs; checks warm-up and the thermostat; you can mark your own segment |
 | **Report** | An A4 sheet with codes, checks, charts and notes — print or PDF for a workshop |
-| **Reference** | Service specs, self-diagnosis without a scanner (CHK–IGN jumper), all ECU terminals, codes for VG33E / QD32ETi / ABS |
+| **Reference** | Service specs, self-diagnosis without a scanner (CHK–IGN jumper), all ECU terminals, codes for VG33E / QD32ETi / ABS; A/T, 4WD and ABS self-diagnosis by their lamps, clearing ABS codes |
 | **Languages** | Русский, English, 日本語 |
 
 ![Fault codes](docs/images/codes-en.png)

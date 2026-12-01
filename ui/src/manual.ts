@@ -167,3 +167,81 @@ export const AT_SELF_DIAG_NOTES: L[] = [
     "Rapid 4 Hz flashing — memory backup power was lost (battery disconnected or weak).",
   ),
 ];
+
+/// ALL MODE 4×4: the transfer control is part of the A/T control unit (p. 224). Self-diagnosis with
+/// the 4WD lamp, pp. 226–227.
+export const FOURWD_STEPS: L[] = [
+  l("Прогрейте двигатель.", "Warm up the engine."),
+  l("Ключ зажигания: ON, затем OFF два или более раз; оставьте в OFF.", "Ignition key: ON then OFF two or more times; leave it OFF."),
+  l("Селектор АКП — в P.", "A/T selector to P."),
+  l("Переключатель режимов 4WD — в AUTO.", "4WD mode switch to AUTO."),
+  l("Ключ — в ON, двигатель не заводить.", "Key to ON, do not start the engine."),
+  l("Убедитесь, что загорелась лампа 4WD.", "Check that the 4WD lamp is on."),
+  l("Селектор — в R.", "Selector to R."),
+  l("Переключатель 4WD: AUTO → 2WD → AUTO → 2WD → AUTO.", "4WD switch: AUTO → 2WD → AUTO → 2WD → AUTO."),
+  l("Селектор — в D.", "Selector to D."),
+  l("Переключатель 4WD: AUTO → LOCK → AUTO → LOCK → AUTO.", "4WD switch: AUTO → LOCK → AUTO → LOCK → AUTO."),
+  l("Селектор — в N.", "Selector to N."),
+  l("Селектор — в P.", "Selector to P."),
+  l("Считайте мигания лампы 4WD: после стартового сигнала — число миганий = код.", "Count the 4WD lamp flashes: after the start signal, the number of flashes is the code."),
+];
+
+export const FOURWD_NOTES: L[] = [
+  l(
+    "Если неисправность есть, лампа 4WD мигает при запуске двигателя. Если нет — гаснет после запуска.",
+    "With a fault, the 4WD lamp flashes when the engine starts. Without one, it goes out after starting.",
+  ),
+];
+
+export interface FlashCode {
+  flashes: L;
+  fault: L;
+  check: L;
+}
+
+export const FOURWD_CODES: FlashCode[] = [
+  { flashes: l("1", "1"), fault: l("Обрыв или к.з. в цепи датчика оборотов переднего колеса", "Open or short in the front wheel speed sensor circuit"), check: l("Цепь датчика оборотов переднего колеса", "Front wheel speed sensor circuit") },
+  { flashes: l("2", "2"), fault: l("Обрыв или к.з. в цепи датчика оборотов заднего колеса", "Open or short in the rear wheel speed sensor circuit"), check: l("Цепь датчика оборотов заднего колеса (датчик скорости 1 АКП)", "Rear wheel speed sensor circuit (A/T vehicle speed sensor 1)") },
+  { flashes: l("3", "3"), fault: l("Обрыв или к.з. в цепи соленоида сцепления", "Open or short in the clutch solenoid circuit"), check: l("Цепь соленоида сцепления", "Clutch solenoid circuit") },
+  { flashes: l("4", "4"), fault: l("К.з. в цепи выключателя 2WD или соленоида переключения 2-4WD", "Short in the 2WD switch or 2-4WD shift solenoid circuit"), check: l("Цепь соленоида 2-4WD или выключателя режима 4WD", "2-4WD solenoid or 4WD mode switch circuit") },
+  { flashes: l("5", "5"), fault: l("Обрыв или к.з. в цепи реле электродвигателя", "Open or short in the motor relay circuit"), check: l("Цепь реле электродвигателя", "Motor relay circuit") },
+  { flashes: l("8", "8"), fault: l("Питание датчика дросселя или педали; возможна неисправность блока АКП", "Throttle or pedal sensor supply; the A/T control unit may be faulty"), check: l("Цепь датчика дросселя или педали", "Throttle or pedal sensor circuit") },
+  { flashes: l("9", "9"), fault: l("Обрыв в цепи датчика температуры масла", "Open in the fluid temperature sensor circuit"), check: l("Цепь датчика температуры масла", "Fluid temperature sensor circuit") },
+  { flashes: l("11", "11"), fault: l("Обрыв или к.з. в цепи гидровыключателя рабочего давления или соленоида 2-4WD", "Open or short in the working pressure switch or 2-4WD solenoid circuit"), check: l("Цепь гидровыключателя рабочего давления или соленоида 2-4WD", "Working pressure switch or 2-4WD solenoid circuit") },
+  { flashes: l("12", "12"), fault: l("Обрыв или к.з. в цепи выключателя давления в линии", "Open or short in the line pressure switch circuit"), check: l("Цепь выключателя давления в линии", "Line pressure switch circuit") },
+  { flashes: l("13", "13"), fault: l("Обрыв или к.з. в цепи датчика оборотов двигателя", "Open or short in the engine speed sensor circuit"), check: l("Цепь датчика оборотов двигателя", "Engine speed sensor circuit") },
+  { flashes: l("14", "14"), fault: l("Обрыв или к.з. в цепи датчика дросселя или педали", "Open or short in the throttle or pedal sensor circuit"), check: l("Цепь датчика дросселя или педали", "Throttle or pedal sensor circuit") },
+  { flashes: l("15", "15"), fault: l("Неисправность питания блока управления АКП", "A/T control unit power supply fault"), check: l("Цепь питания блока АКП", "A/T control unit power circuit") },
+  { flashes: l("16", "16"), fault: l("К.з. в цепи выключателя режима 4WD", "Short in the 4WD mode switch circuit"), check: l("Цепь выключателя режима 4WD", "4WD mode switch circuit") },
+  { flashes: l("17", "17"), fault: l("К.з. в цепи рабочего сигнала ABS", "Short in the ABS operation signal circuit"), check: l("Цепь рабочего сигнала ABS", "ABS operation signal circuit") },
+  { flashes: l("ровно, раз в 2,5 с", "steady, every 2.5 s"), fault: l("Неисправностей, которые находит самодиагностика, нет", "No faults that self-diagnosis can find"), check: l("—", "—") },
+  { flashes: l("часто, раз в 0,25 с", "fast, every 0.25 s"), fault: l("Потеряно резервное питание памяти: аккумулятор снимали надолго или он ослаб", "Memory backup power lost: the battery was disconnected for long or is weak"), check: l("Цепь индикации при стирании данных", "Indication circuit during data erase") },
+  { flashes: l("не мигает", "no flashing"), fault: l("Обрыв или к.з. в цепи переключателя диапазонов АКП или выключателя режима 4WD", "Open or short in the A/T range switch or 4WD mode switch circuit"), check: l("Цепь переключателя диапазонов АКП или выключателя 4WD", "A/T range switch or 4WD switch circuit") },
+];
+
+/// ABS self-diagnosis with the ABS lamp, pp. 246–247.
+export const ABS_READ_STEPS: L[] = [
+  l("Выясните, при каких условиях проявляется неисправность.", "Find out under which conditions the fault shows up."),
+  l("Проедьте около минуты быстрее 30 км/ч.", "Drive for about a minute faster than 30 km/h."),
+  l("Остановитесь, ключ — в OFF.", "Stop, key to OFF."),
+  l("Замкните на массу контакт 4 диагностического разъёма (того же, куда подключается кабель).", "Ground pin 4 of the diagnostic connector (the one the cable plugs into)."),
+  l("Ключ — в ON. Не нажимайте тормоз и не заводите двигатель — иначе самодиагностика не запустится.", "Key to ON. Do not press the brake or start the engine, or self-diagnosis will not start."),
+  l("Через 3–4 с лампа ABS начнёт мигать: сначала стартовый код 12, затем до трёх кодов, последний — первым.", "After 3–4 s the ABS lamp starts flashing: first start code 12, then up to three codes, the latest first."),
+];
+
+export const ABS_READ_NOTES: L[] = [
+  l("Код читается двумя группами миганий: сначала десятки, потом единицы.", "A code is read as two groups of flashes: tens, then units."),
+  l("Если неисправностей нет, по кругу повторяется только код 12.", "With no faults, only code 12 repeats."),
+  l("Индикация прекращается через 5 минут; ключ OFF → ON запускает её снова.", "The display stops after 5 minutes; key OFF → ON starts it again."),
+  l("Пример из мануала: код 25 — обрыв проводки датчика переднего левого колеса.", "Example from the manual: code 25 — open wiring of the front left wheel sensor."),
+];
+
+export const ABS_CLEAR_STEPS: L[] = [
+  l("Заведите двигатель, проедьте около минуты быстрее 30 км/ч; убедитесь, что других неисправностей нет.", "Start the engine and drive for about a minute faster than 30 km/h; make sure there are no other faults."),
+  l("Остановитесь, ключ — в OFF.", "Stop, key to OFF."),
+  l("Замкните контакт 4 на массу, ключ — в ON (тормоз не нажимать, двигатель не заводить).", "Ground pin 4, key to ON (no brake, engine not started)."),
+  l("Когда лампа ABS начнёт мигать (через 3–4 с), снимите перемычку — начнётся режим стирания.", "When the ABS lamp starts flashing (after 3–4 s), remove the jumper — clearing mode starts."),
+  l("В течение 12,5 с замкните контакт 4 на массу не меньше трёх раз подряд, каждый раз не короче 1 с.", "Within 12.5 s, ground pin 4 at least three times in a row, each time for at least 1 s."),
+  l("После последнего размыкания память стирается, лампа ABS гаснет. Ключ — в OFF.", "After the last release the memory is cleared and the ABS lamp goes out. Key to OFF."),
+  l("Снова запустите самодиагностику и убедитесь, что остался только код 12; затем проедьте минуту быстрее 30 км/ч — лампа ABS не должна загореться.", "Run self-diagnosis again and check that only code 12 is left; then drive a minute faster than 30 km/h — the ABS lamp must not come on."),
+];

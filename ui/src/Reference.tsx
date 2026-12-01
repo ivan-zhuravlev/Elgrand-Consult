@@ -2,7 +2,21 @@ import { useMemo, useState } from "react";
 
 import { paramName, type Dict, type Lang } from "./i18n";
 import { ABS_CODES, ABS_NOTES, DLC16, QD32ETI_CODES, type RefCode } from "./codesRef";
-import { AT_PINS, AT_SELF_DIAG, AT_SELF_DIAG_NOTES, PINS, SELF_DIAG, SPECS, type Pin } from "./manual";
+import {
+  ABS_CLEAR_STEPS,
+  ABS_READ_NOTES,
+  ABS_READ_STEPS,
+  AT_PINS,
+  AT_SELF_DIAG,
+  AT_SELF_DIAG_NOTES,
+  FOURWD_CODES,
+  FOURWD_NOTES,
+  FOURWD_STEPS,
+  PINS,
+  SELF_DIAG,
+  SPECS,
+  type Pin,
+} from "./manual";
 
 function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }) {
   const withDetails = codes.some((c) => c.when || c.where);
@@ -178,6 +192,71 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
           <small>{t.page(192)}</small>
         </h3>
         <PinTable t={t} lang={lang} pins={AT_PINS} />
+      </section>
+
+      <section className="ref-4wd">
+        <h3 className="band-title">
+          <span>{t.ref4wd}</span>
+          <small>{t.pages("224–227")}</small>
+        </h3>
+        <p className="fine">{t.ref4wdNote}</p>
+        <ul className="selfdiag plain">
+          {FOURWD_NOTES.map((n, i) => (
+            <li key={i}>{n[lang]}</li>
+          ))}
+        </ul>
+        <ol className="selfdiag">
+          {FOURWD_STEPS.map((s, i) => (
+            <li key={i}>{s[lang]}</li>
+          ))}
+        </ol>
+        <table className="pins flash-codes">
+          <thead>
+            <tr>
+              <th>{t.flashes}</th>
+              <th>{t.fault}</th>
+              <th>{t.toCheck}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {FOURWD_CODES.map((c, i) => (
+              <tr key={i}>
+                <td className="num pin-no">{c.flashes[lang]}</td>
+                <td>{c.fault[lang]}</td>
+                <td>{c.check[lang]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="ref-abs">
+        <h3 className="band-title">
+          <span>{t.refAbs}</span>
+          <small>{t.pages("242, 246–247")}</small>
+        </h3>
+        <h3 className="band-title sub">
+          <span>{t.refAbsRead}</span>
+        </h3>
+        <ol className="selfdiag">
+          {ABS_READ_STEPS.map((s, i) => (
+            <li key={i}>{s[lang]}</li>
+          ))}
+        </ol>
+        <ul className="selfdiag plain">
+          {ABS_READ_NOTES.map((n, i) => (
+            <li key={i}>{n[lang]}</li>
+          ))}
+        </ul>
+        <h3 className="band-title sub">
+          <span>{t.refAbsClear}</span>
+        </h3>
+        <ol className="selfdiag">
+          {ABS_CLEAR_STEPS.map((s, i) => (
+            <li key={i}>{s[lang]}</li>
+          ))}
+        </ol>
+        <p className="fine">{t.refAbsCodesWhere}</p>
       </section>
 
       <section className="ref-dlc">

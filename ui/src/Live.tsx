@@ -57,6 +57,58 @@ function Sparkline({ series, now }: { series: Series | undefined; now: number })
   );
 }
 
+const TACHO_MAX = 7000;
+const RPM_VIEW_KEY = "ec.rpmView";
+
+/// Dial for engine speed: 0–7000 rpm over 240°, the manual's idle band (750 ± 50) marked.
+function Tacho({ value, unit }: { value: number | undefined; unit: string }) {
+  const cx = 100;
+  const cy = 92;
+  const r = 78;
+  const angle = (rpm: number) => ((-210 + (Math.min(Math.max(rpm, 0), TACHO_MAX) / TACHO_MAX) * 240) * Math.PI) / 180;
+  const at = (rpm: number, rad: number) => [cx + rad * Math.cos(angle(rpm)), cy + rad * Math.sin(angle(rpm))];
+  const arc = (from: number, to: number, rad: number) => {
+    const [x0, y0] = at(from, rad);
+    const [x1, y1] = at(to, rad);
+    const large = ((to - from) / TACHO_MAX) * 240 > 180 ? 1 : 0;
+    return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${rad} ${rad} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  };
+  const [nx, ny] = at(value ?? 0, r - 14);
+  return (
+    <svg className="tacho" viewBox="0 0 200 150">
+      <path d={arc(0, TACHO_MAX, r)} className="tacho-track" />
+      <path d={arc(700, 800, r)} className="tacho-idle" />
+      {Array.from({ length: TACHO_MAX / 500 + 1 }, (_, i) => i * 500).map((v) => {
+        const major = v % 1000 === 0;
+        const [x0, y0] = at(v, r - (major ? 10 : 6));
+        const [x1, y1] = at(v, r);
+        const [tx, ty] = at(v, r - 22);
+        return (
+          <g key={v}>
+            <line x1={x0} y1={y0} x2={x1} y2={y1} className={major ? "tacho-tick major" : "tacho-tick"} />
+            {major && (
+              <text x={tx} y={ty + 4} className="tacho-num">
+                {v / 1000}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {value !== undefined && <line x1={cx} y1={cy} x2={nx} y2={ny} className="tacho-needle" />}
+      <circle cx={cx} cy={cy} r={5} className="tacho-hub" />
+      <text x={cx} y={cy + 38} className="tacho-value">
+        {value === undefined ? "—" : Math.round(value)}
+      </text>
+      <text x={cx} y={cy + 52} className="tacho-unit">
+        {unit}
+      </text>
+      <text x={cx} y={cy - 28} className="tacho-unit">
+        ×1000
+      </text>
+    </svg>
+  );
+}
+
 function Badge({ t, p }: { t: Dict; p: ParamInfo }) {
   if (p.evidence === "car")
     return (
@@ -149,14 +201,45 @@ interface NormCtx {
 function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?: number; series?: Series; now: number; ctx: NormCtx }) {
   const isBits = p.unit === "bits";
   const unit = t.units[p.unit] ?? p.unit;
+  const isRpm = p.id === "rpm";
+  const [view, setView] = useState<"chart" | "tacho">(() => {
+    try {
+      return localStorage.getItem(RPM_VIEW_KEY) === "tacho" ? "tacho" : "chart";
+    } catch {
+      return "chart";
+    }
+  });
+  const pick = (v: "chart" | "tacho") => {
+    setView(v);
+    try {
+      localStorage.setItem(RPM_VIEW_KEY, v);
+    } catch {
+      // Storage unavailable: lasts until the program closes.
+    }
+  };
   return (
     <div className={`tile ${isBits ? "tile-bits" : ""}`}>
       <div className="tile-head">
         <span className="tile-name">{paramName(t, p.id)}</span>
+        {isRpm && (
+          <span className="view-toggle">
+            <button className={view === "chart" ? "on" : ""} onClick={() => pick("chart")} title={t.viewChart}>
+              〜
+            </button>
+            <button className={view === "tacho" ? "on" : ""} onClick={() => pick("tacho")} title={t.viewTacho}>
+              ◔
+            </button>
+          </span>
+        )}
         <Badge t={t} p={p} />
       </div>
       {isBits ? (
         <Bits t={t} p={p} value={value} />
+      ) : isRpm && view === "tacho" ? (
+        <>
+          <Tacho value={value} unit={unit} />
+          <Norms t={t} p={p} ctx={ctx} />
+        </>
       ) : (
         <>
           <div className="tile-value">
