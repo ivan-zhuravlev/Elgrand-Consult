@@ -24,6 +24,7 @@ fn main() {
             files::rename_recording,
             files::export_csv,
             files::open_folder,
+            session::clear_codes,
             files::get_meta,
             files::set_meta,
         ])

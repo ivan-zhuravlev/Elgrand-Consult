@@ -204,6 +204,21 @@ fn only_read_commands_are_sent() {
     }
 }
 
+/// `C1` goes out only from `clear_fault_codes`, exactly as `C1 F0 30`, and the codes are gone.
+#[test]
+fn clearing_codes_sends_only_the_clear_sequence() {
+    let mut ecu = e50();
+    ecu.connect().expect("connect");
+    assert_eq!(ecu.fault_codes().expect("codes").len(), 2);
+    let before = ecu.link().written.len();
+    ecu.clear_fault_codes().expect("clear");
+    assert_eq!(
+        ecu.link().written[before..],
+        [cmd::CLEAR_CODES, cmd::START, cmd::STOP]
+    );
+    assert!(ecu.fault_codes().expect("codes after").is_empty());
+}
+
 #[test]
 fn custom_config_works_without_e50_defaults() {
     let sim = SimEcu::new(SimConfig {

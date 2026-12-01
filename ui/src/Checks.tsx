@@ -246,8 +246,8 @@ function TimingCheck({ ctx, saved }: BodyProps) {
       </ul>
       <p className="step">
         {x(
-          "Наведите стробоскоп на метки шкива. Норма 15 ± 1° до ВМТ при 700 об/мин. Введите, что показал стробоскоп. После проверки подключите разъём; на ALL-Time 4WD загорится лампа 4WD — сотрите коды по с. 138.",
-          "Aim the timing light at the pulley marks. Spec 15 ± 1° BTDC at 700 rpm. Enter what the light shows. Plug the connector back afterwards; on ALL-Time 4WD the 4WD lamp lights — clear codes as on p. 138.",
+          "Наведите стробоскоп на метки шкива. Норма 15 ± 1° до ВМТ при 700 об/мин. Введите, что показал стробоскоп. После проверки подключите разъём. На ALL-Time 4WD загорится лампа 4WD: сотрите коды двигателя на вкладке «Коды»; если лампа не погасла — по процедуре на с. 138.",
+          "Aim the timing light at the pulley marks. Spec 15 ± 1° BTDC at 700 rpm. Enter what the light shows. Plug the connector back afterwards. On ALL-Time 4WD the 4WD lamp lights: clear the engine codes on the Codes tab; if the lamp stays on, use the procedure on p. 138.",
         )[lang]}
       </p>
       <p className="fine">

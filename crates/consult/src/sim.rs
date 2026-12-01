@@ -32,6 +32,7 @@ enum Mode {
     Registers,
     PartNumber,
     FaultCodes,
+    Clear,
 }
 
 pub struct SimEcu {
@@ -203,6 +204,15 @@ impl SimEcu {
                 self.mode = Mode::FaultCodes;
                 self.out.push_back(!b);
             }
+            cmd::CLEAR_CODES => {
+                self.mode = Mode::Clear;
+                self.out.push_back(!b);
+            }
+            // Assumption: the codes are gone once `F0` follows `C1`, and no frames are sent.
+            cmd::START if self.mode == Mode::Clear => {
+                self.config.codes.clear();
+                self.mode = Mode::Registers;
+            }
             cmd::START => {
                 self.streaming = self.mode != Mode::Registers || !self.list.is_empty();
             }
@@ -222,6 +232,7 @@ impl SimEcu {
             Mode::PartNumber => self.config.part_number.clone(),
             Mode::FaultCodes if self.config.codes.is_empty() => vec![0x55, 0x00],
             Mode::FaultCodes => self.config.codes.iter().flat_map(|&(c, s)| [c, s]).collect(),
+            Mode::Clear => Vec::new(),
         };
         self.out.push_back(cmd::FRAME_START);
         self.out.push_back(data.len() as u8);

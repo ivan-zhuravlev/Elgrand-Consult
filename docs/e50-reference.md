@@ -85,8 +85,9 @@ So register 0A is **probably** the right-hand sensor (terminal 29), but this is 
 4. **Ignition timing**: warm engine, unplug the throttle sensor connector (feedback off), set the
    timing light: the manual expects 15 ± 1° BTDC at 700 rpm. Note the raw value in the app at the same
    moment: that gives the first calibration point for register 16. On ALL-Time 4WD models unplugging
-   the sensor lights the 4WD warning and stores a code (p. 139) — the app does not clear codes; the
-   manual's procedure is CHK–IGN on the diagnostic connector (p. 138).
+   the sensor lights the 4WD warning and stores a code (p. 139). Engine ECU codes can be cleared in the
+   app (Codes → Clear codes); if the 4WD warning stays on, use the manual's procedure, CHK–IGN on
+   the diagnostic connector (p. 138) — which unit stores that code is not confirmed.
 5. **Battery**: multimeter on the battery while the app shows `battery`.
 
 ## What the app does with this

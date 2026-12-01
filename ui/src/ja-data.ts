@@ -234,7 +234,7 @@ export const JA: Record<string, string> = {
   "manual ≈4.4": "整備書 ≈4.4",
   "Throttle": "スロットル",
   "Throttle sensor connector unplugged (rpm should drop to ≈700)": "スロットルセンサのコネクタを外した（回転数が約 700 に下がるはず）",
-  "Aim the timing light at the pulley marks. Spec 15 ± 1° BTDC at 700 rpm. Enter what the light shows. Plug the connector back afterwards; on ALL-Time 4WD the 4WD lamp lights — clear codes as on p. 138.": "タイミングライトをプーリの合いマークに当てます。基準は 700 rpm で BTDC 15 ± 1°。ライトの読みを入力してください。終わったらコネクタを戻します。ALL-Time 4WD では 4WD 警告灯が点灯するので、138頁の方法でコードを消去してください。",
+  "Aim the timing light at the pulley marks. Spec 15 ± 1° BTDC at 700 rpm. Enter what the light shows. Plug the connector back afterwards. On ALL-Time 4WD the 4WD lamp lights: clear the engine codes on the Codes tab; if the lamp stays on, use the procedure on p. 138.": "タイミングライトをプーリの合いマークに当てます。基準は 700 rpm で BTDC 15 ± 1°。ライトの読みを入力してください。終わったらコネクタを戻します。ALL-Time 4WD では 4WD 警告灯が点灯します。「故障コード」タブでエンジンのコードを消去し、警告灯が消えない場合は138頁の方法で消去してください。",
   "timing raw (3 s)": "点火時期 生値（3 秒）",
   "degrees": "度",
   "Timing": "点火時期",

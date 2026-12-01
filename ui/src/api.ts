@@ -156,10 +156,17 @@ export interface RecordingMeta {
   segments?: ManualSegment[];
 }
 
+export interface ClearResult {
+  before: FaultCode[];
+  after: FaultCode[];
+}
+
 export interface Backend {
   listPorts(): Promise<PortInfo[]>;
   connect(source: string, opts: ConnectOptions): Promise<ConnectInfo>;
   readCodes(): Promise<FaultCode[]>;
+  /// Saves the codes to the checks log, clears them, reads them again. Engine ECU only.
+  clearCodes(): Promise<ClearResult>;
   startLive(record: boolean): Promise<string | null>;
   stopLive(): Promise<string | null>;
   addMark(text: string): Promise<number>;
@@ -182,6 +189,7 @@ const tauriBackend: Backend = {
   listPorts: () => invoke("list_ports"),
   connect: (source, opts) => invoke("connect", { source, ...opts }),
   readCodes: () => invoke("read_codes"),
+  clearCodes: () => invoke("clear_codes"),
   startLive: (record) => invoke("start_live", { record }),
   stopLive: () => invoke("stop_live_data"),
   addMark: (text) => invoke("add_mark", { text }),

@@ -2,9 +2,10 @@
 
 ## Rules
 
-1. **Read-only.** The application only sends the read commands listed in `docs/protocol.md` §2.
-   Clearing fault codes and active tests are not implemented. Adding either needs its own written
-   specification first, with the exact bytes, the source, and a confirmation step in the UI.
+1. **Read-only, with one exception.** The application sends the read commands listed in
+   `docs/protocol.md` §2, and `C1` (clear fault codes) only through the confirmed flow in §5a.
+   Active tests are not implemented. Any new writing command needs its own written specification
+   first, with the exact bytes, the source, a confirmation step in the UI and a test.
 2. **No guessing.** Every register, formula, bit meaning and reference value has a source in
    `docs/protocol.md`. What is not confirmed is marked so in the code and in the UI, together with
    the way to check it.

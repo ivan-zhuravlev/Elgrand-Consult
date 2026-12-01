@@ -17,6 +17,9 @@ pub mod cmd {
     pub const READ_REGISTER: u8 = 0x5A;
     pub const PART_NUMBER: u8 = 0xD0;
     pub const FAULT_CODES: u8 = 0xD1;
+    /// Clears stored fault codes. The only command that changes anything in the ECU; sent only by
+    /// [`super::Ecu::clear_fault_codes`].
+    pub const CLEAR_CODES: u8 = 0xC1;
     pub const START: u8 = 0xF0;
     pub const STOP: u8 = 0x30;
     pub const FRAME_START: u8 = 0xFF;
@@ -235,6 +238,20 @@ impl<L: Link> Ecu<L> {
         Ok(FaultCode::from_frame(
             &self.single(cmd::FAULT_CODES, "the fault code request")?,
         ))
+    }
+
+    /// Clears the stored fault codes: `C1`, `F0`, then `30` ([NTE] gives no answer format, so
+    /// whatever the ECU sends before the stop is discarded). Never retried: read the codes again
+    /// to see the result.
+    pub fn clear_fault_codes(&mut self) -> Result<()> {
+        self.send(&[cmd::CLEAR_CODES])?;
+        self.link.write(&[cmd::START])?;
+        // Give the ECU a moment before stopping; bytes that arrive meanwhile are dropped.
+        let _ = self.link.read(self.timing.byte)?;
+        if self.stop().is_err() {
+            self.settle()?;
+        }
+        Ok(())
     }
 
     /// Whether the ECU has `reg`: asks for it alone and reads one frame.

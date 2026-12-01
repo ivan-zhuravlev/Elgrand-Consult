@@ -6,7 +6,7 @@ Diagnostics for the **Nissan Elgrand E50 (1997–2002)** through the Consult dia
 USB cable. The reference engine is the **VG33E**. Shows the ECU part number, fault codes, live data with reference
 values from the service manual, records drives and builds a PDF report.
 
-The app is **read-only**: it never clears codes or switches anything on the car.
+The app **only reads** data. The one exception is clearing fault codes, and only when you ask and confirm. It never switches anything on the car.
 
 ![Live data](docs/images/live-en.png)
 
@@ -52,7 +52,7 @@ log (Advanced → exchange log) — that is how its specs can be added.
 |---|---|
 | **Live data** | Engine speed, MAF, coolant, O2 sensors, throttle, injection, timing and more; charts; reference values on each tile ("OK" / "out of range") |
 | **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
-| **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages |
+| **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages; clearing codes with confirmation, saved to the log first |
 | **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light (with a formula to convert to degrees), battery against a multimeter, compression |
 | **Recordings** | Every drive is saved automatically; marks on the way; your own note per recording; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
 | **Automatic analysis** | The app finds idle, 2000 rpm and driving in a recording and checks them against the specs; checks warm-up and the thermostat; you can mark your own segment |
@@ -73,7 +73,7 @@ log (Advanced → exchange log) — that is how its specs can be added.
 
 ## Safety
 
-- The program only reads from the ECU; it has no commands that clear codes or write anything.
+- The program only reads from the ECU. The one exception is clearing engine codes when you ask: the codes are saved to the log first. It has no other writing commands.
 - It never goes online; nothing about you or the car is sent anywhere. To hear about new versions,
   use Watch → Custom → Releases on GitHub.
 - All recordings stay on your computer.

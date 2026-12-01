@@ -24,8 +24,8 @@ Sources:
 
 ## 2. Commands
 
-Only read commands are implemented. Writing commands (clearing codes, active tests) are listed for
-completeness and are **not** sent by this application.
+Read commands, plus clearing fault codes on the user's explicit request (§5a). Active tests are
+listed for completeness and are **not** sent by this application.
 
 | Bytes | Meaning | Echo / answer | Source |
 |---|---|---|---|
@@ -36,7 +36,7 @@ completeness and are **not** sent by this application.
 | `D1` | Stored fault codes | `2E`, then frames | [NTE], [E50] |
 | `F0` | End of a command list: start sending frames | frames `FF len data…` | [NTE] |
 | `30` | Stop sending frames | `CF` | [NTE], [E50] |
-| `C1` | Clear fault codes | — | [NTE] — *not used* |
+| `C1` | Clear fault codes (then `F0`, then `30`) | `3E`; answer format not given | [NTE] — §5a |
 | `0A …` | Active tests (actuators) | — | [NTE] — *not used* |
 
 Every command byte is echoed as its bitwise NOT; a register byte is echoed as itself.
@@ -70,6 +70,29 @@ The answer is a list of pairs: code byte, number of engine starts since the code
 malfunction".
 
 [E50], 2026-11-30: code **21**, 9 starts ago; code **34**, 1 start ago. Not cleared on purpose.
+
+## 5a. Clearing fault codes (`C1`)
+
+[NTE] gives only the sequence: `C1`, then `F0` to start, then `30` to stop. The echo of `C1` is
+`3E` by the general rule. Whatever the ECU sends between `F0` and `CF` is not described, so the
+app discards it.
+
+How the app does it (`Ecu::clear_fault_codes`, `clear_codes` in the app):
+
+1. Engine ECU only. The A/T ECU's codes are read differently, and clearing them is not documented.
+2. The user presses "Clear codes…" and confirms in a dialog that lists the codes and says that
+   clearing does not fix the fault.
+3. The codes are read (`D1`) and saved to the checks log, and to the recording if one is running.
+   If saving fails, nothing is cleared.
+4. `C1` (echo checked), `F0`, a short wait, `30`. Never retried.
+5. The codes are read again; both lists are shown and logged. A code that is still there means
+   the clear did not work or the fault is present now.
+
+Tests: `clearing_codes_sends_only_the_clear_sequence` (exactly `C1 F0 30`, codes gone in the
+simulator) and `only_read_commands_are_sent` (the read paths never send `C1`).
+
+*Unconfirmed on the E50:* whether `C1` resets anything besides the codes, for example the mixture
+self-learning (registers `alpha_learn_*`). To check: note self-learning before and after a clear.
 
 ## 6. Engine registers
 

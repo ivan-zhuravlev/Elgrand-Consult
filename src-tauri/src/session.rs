@@ -616,6 +616,90 @@ pub async fn disconnect(state: State<'_, AppState>) -> CmdResult<Option<String>>
 }
 
 /// Saves a guided check result; while recording, also puts a mark with `summary` into the recording.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearResult {
+    before: Vec<FaultCodeInfo>,
+    after: Vec<FaultCodeInfo>,
+}
+
+/// Clears the engine ECU's fault codes on the user's explicit request. The codes are read and saved
+/// to the checks log (and to the recording, if one is running) first, then cleared, then read
+/// again; both lists are returned. Engine ECU only.
+#[tauri::command]
+pub async fn clear_codes(app: AppHandle, state: State<'_, AppState>) -> CmdResult<ClearResult> {
+    let mut conn = lock(&state.conn)?;
+    let was_live = stop_thread(&mut conn);
+    let Conn::Ready(session) = &mut *conn else {
+        return Err(ui_error("not-connected", "not connected"));
+    };
+    let result = clear_in(&app, &state, session);
+    if was_live {
+        if let Conn::Ready(session) = std::mem::replace(&mut *conn, Conn::None) {
+            *conn = spawn_live(app, session, Arc::clone(&state.rec));
+        }
+    }
+    result
+}
+
+fn clear_in(app: &AppHandle, state: &AppState, session: &mut Session) -> CmdResult<ClearResult> {
+    if session.profile.id == consult::profile::elgrand_e50_at().id {
+        return Err(ui_error("not-supported", "clearing A/T codes is not supported"));
+    }
+    let info = |codes: &[consult::codes::FaultCode]| -> Vec<FaultCodeInfo> {
+        codes
+            .iter()
+            .map(|c| FaultCodeInfo {
+                code: c.label(),
+                starts: c.starts,
+            })
+            .collect()
+    };
+    let before = session.ecu.fault_codes()?;
+    let note = |state: &AppState, text: &str, codes: &[consult::codes::FaultCode]| {
+        if let Ok(mut guard) = state.rec.lock() {
+            if let Some(r) = guard.as_mut() {
+                let recs = codes
+                    .iter()
+                    .map(|c| CodeRec {
+                        code: c.label(),
+                        starts: c.starts,
+                    })
+                    .collect();
+                let _ = r.writer.codes(r.start.elapsed(), recs);
+                let _ = r.writer.mark(r.start.elapsed(), text);
+            }
+        }
+    };
+    note(state, "codes before clearing", &before);
+    let saved = serde_json::json!({
+        "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+        "check": "clearCodes",
+        "summary": format!("codes before clearing: {}", before.iter().map(|c| c.label()).collect::<Vec<_>>().join(", ")),
+        "recording": null,
+        "data": { "before": info(&before), "partNumber": session.part_number },
+    });
+    // Nothing is cleared unless the codes were saved first.
+    files::append_check(app, &saved)?;
+    session.ecu.clear_fault_codes()?;
+    let after = session.ecu.fault_codes()?;
+    note(state, "codes after clearing", &after);
+    let _ = files::append_check(
+        app,
+        &serde_json::json!({
+            "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+            "check": "clearCodes",
+            "summary": format!("codes after clearing: {}", after.iter().map(|c| c.label()).collect::<Vec<_>>().join(", ")),
+            "recording": null,
+            "data": { "after": info(&after), "partNumber": session.part_number },
+        }),
+    );
+    Ok(ClearResult {
+        before: info(&before),
+        after: info(&after),
+    })
+}
+
 #[tauri::command]
 pub async fn save_check(
     app: AppHandle,

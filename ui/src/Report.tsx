@@ -31,6 +31,14 @@ function stats(v: number[]) {
   return { min, max, mean: sum / v.length };
 }
 
+/// Saved checks carry their summary; clearing codes is written by the backend, so it is worded here.
+function checkSummary(t: Dict, c: CheckRecord): string {
+  if (c.check !== "clearCodes") return c.summary;
+  const d = (c.data ?? {}) as { before?: FaultCode[]; after?: FaultCode[] };
+  const codes = (l: FaultCode[]) => (l.length ? l.map((x) => x.code).join(", ") : t.clear.none);
+  return d.after ? `${t.clear.logAfter}: ${codes(d.after)}` : `${t.clear.logBefore}: ${codes(d.before ?? [])}`;
+}
+
 export function Report({ t, lang, conn, codes, onError }: Props) {
   const timingFit = activeFit(useTimingCal());
   const [recordings, setRecordings] = useState<RecordingInfo[]>([]);
@@ -140,7 +148,7 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
                   }
                 />
                 <small>
-                  {c.at.slice(0, 16).replace("T", " ")} — {c.summary}
+                  {c.at.slice(0, 16).replace("T", " ")} — {checkSummary(t, c)}
                 </small>
               </label>
             ))
@@ -222,7 +230,7 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
                 {chosenChecks.map((c, i) => (
                   <tr key={i}>
                     <td className="num nowrap">{c.at.slice(0, 16).replace("T", " ")}</td>
-                    <td>{c.summary}</td>
+                    <td>{checkSummary(t, c)}</td>
                   </tr>
                 ))}
               </tbody>

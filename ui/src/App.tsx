@@ -176,6 +176,12 @@ export function App() {
     if (result) setCodes(result);
   };
 
+  const clearCodes = async () => {
+    const result = await run(() => backend.clearCodes());
+    if (result) setCodes(result.after);
+    return result ?? null;
+  };
+
   const openRecording = (file: string) => {
     setSelectedRecording(file);
     setPage("recordings");
@@ -345,6 +351,7 @@ export function App() {
                 latest={latest.current}
                 units={Object.fromEntries(conn.params.map((p) => [p.id, p.unit]))}
                 onRead={readCodes}
+                onClear={clearCodes}
               />
             ) : (
               <Checks
