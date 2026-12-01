@@ -1,7 +1,7 @@
 // Browser-only stand-in for the desktop backend, so the interface can be previewed without
 // Tauri. Values move around the E50 idle of 2026-11-30. The desktop app never uses this.
 
-import type { Backend, CheckRecord, ConnectInfo, FaultCode, LinkEvent, LogEvent, RecordingMeta, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
+import type { Backend, CheckRecord, ConnectInfo, FaultCode, LinkEvent, LogEvent, UnitProbe, RecordingMeta, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
 
 const FAST = ["rpm", "maf_b1", "coolant", "o2_b1", "o2_b2", "speed", "battery", "tps", "inj_b1", "inj_b2", "timing", "aac", "alpha_b1", "alpha_b2", "bits_13"];
 const SLOW = ["learn_b1", "learn_b2", "bits_1e", "bits_1f", "bits_21", "reg_3B", "reg_3D", "reg_3E", "reg_3F", "reg_40", "reg_43", "reg_44", "reg_45", "reg_46", "reg_47"];
@@ -90,7 +90,8 @@ function values(t: number): Record<string, number> {
     coolant: 82,
     o2_b1: r(o2 * 100) / 100,
     o2_b2: r((0.31 + 0.02 * s(t * 0.3)) * 100) / 100,
-    speed: 0,
+    // ?drive: a launch every 30 s — stand for 8 s, then about 8 km/h per second up to 130.
+    speed: DRIVE ? r(Math.min(130, Math.max(0, ((t % 30) - 8) * 8.3))) : 0,
     battery: 0.08 * r((14.1 + 0.08 * s(t * 1.3)) / 0.08),
     tps: 0.46,
     inj_b1: r((3.86 + 0.04 * s(t * 0.9)) * 100) / 100,
@@ -108,6 +109,7 @@ function values(t: number): Record<string, number> {
 }
 
 const sampleCbs = new Set<(s: Sample) => void>();
+const DRIVE = typeof location !== "undefined" && new URLSearchParams(location.search).has("drive");
 const linkCbs = new Set<(e: LinkEvent) => void>();
 /// Preview of a lost link: open the page with ?glitch, the link drops 6 s into live data for 4 s.
 let glitchTimers: number[] = [];
@@ -317,6 +319,19 @@ export const mockBackend: Backend = {
     return "Elgrand Consult 0.13.1 2026-12-01 15-04.zip";
   },
   async appLog() {},
+  async findUnits() {
+    for (let i = 0; i <= 5; i++) {
+      progressCbs.forEach((cb) => cb({ stage: "find", done: i, total: 5 }));
+      await sleep(350);
+    }
+    return [
+      { init: "EA", unit: "at", answered: false, heard: "" },
+      { init: "E4", unit: "hicas", answered: false, heard: "" },
+      { init: "DF", unit: "aircon", answered: false, heard: "" },
+      { init: "ED", unit: "engine1996", answered: false, heard: "" },
+      { init: "EF", unit: "engine", answered: true, heard: "" },
+    ] satisfies UnitProbe[];
+  },
   async readAppLog() {
     return mockLog;
   },

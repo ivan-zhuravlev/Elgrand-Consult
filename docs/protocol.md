@@ -144,6 +144,14 @@ R-1, so lists are not rotated every frame:
 - then every other list gets 3 frames;
 - repeat.
 
+### 7b. Unit finder (0.16.0)
+
+The finder sends `30` and `FF FF xx` for each known init byte, nothing else, and reports which unit
+answered with `~xx`. Known bytes: `EF`, `ED` (engine, this document), `EA` (A/T), and from the PLMS
+"Generic Nissan ECU register table" `E4` (S-HICAS) and `DF` (A/C). It never sweeps all 256 bytes: a
+unit that is already initialised takes the third byte as a command (`C1` = clear codes, `D0`, `D1`,
+`5A`…). The ABS and airbag init bytes are not in any source we have, so they are not tried.
+
 ### 7a. Getting a lost link back (0.15.0)
 
 When streaming stops on a link error (timeout, port error, bad echo, two garbled frames), the app

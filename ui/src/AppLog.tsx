@@ -73,6 +73,10 @@ export function describe(t: Dict, ev: LogEvent): Row {
       return row("info", "work", L.ev.recordingDeleted(stem(str(ev, "file"))));
     case "recordingTrimmed":
       return row("info", "work", L.ev.recordingTrimmed(stem(str(ev, "file")), num(ev, "fromMs") / 1000, num(ev, "toMs") / 1000));
+    case "unitsFound": {
+      const names = (k: string) => (Array.isArray(ev[k]) ? (ev[k] as string[]).map((u) => t.finder.units[u] ?? u).join(", ") : "") || "—";
+      return row("info", "link", L.ev.unitsFound(names("answered"), names("silent")));
+    }
     case "bundle":
       return row("info", "other", L.ev.bundle(str(ev, "file"), num(ev, "count")));
     case "crash":

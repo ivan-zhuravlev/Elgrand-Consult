@@ -234,6 +234,27 @@ fn started(lang: Lang, day: &str, time: &str, f: &Value) -> String {
     }
 }
 
+fn unit_name(lang: Lang, unit: &str) -> &'static str {
+    match (lang, unit) {
+        (Lang::Ru, "engine") => "двигатель (EF)",
+        (Lang::Ru, "engine1996") => "двигатель, старый (ED)",
+        (Lang::Ru, "at") => "АКПП (EA)",
+        (Lang::Ru, "hicas") => "S-HICAS (E4)",
+        (Lang::Ru, "aircon") => "кондиционер (DF)",
+        (Lang::En, "engine") => "engine (EF)",
+        (Lang::En, "engine1996") => "engine, older (ED)",
+        (Lang::En, "at") => "A/T (EA)",
+        (Lang::En, "hicas") => "S-HICAS (E4)",
+        (Lang::En, "aircon") => "air conditioning (DF)",
+        (Lang::Ja, "engine") => "エンジン (EF)",
+        (Lang::Ja, "engine1996") => "エンジン旧型 (ED)",
+        (Lang::Ja, "at") => "AT (EA)",
+        (Lang::Ja, "hicas") => "S-HICAS (E4)",
+        (Lang::Ja, "aircon") => "エアコン (DF)",
+        _ => "?",
+    }
+}
+
 /// What an error code means for the person at the car; the technical message follows in brackets.
 fn error_text(lang: Lang, code: &str) -> &'static str {
     match (lang, code) {
@@ -458,6 +479,27 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
                 Ru => format!("Запись «{file}» обрезана: оставлено с {a:.0} по {b:.0} с, полная копия — в «Записи\\Удалённые»"),
                 En => format!("Recording “{file}” trimmed to {a:.0}–{b:.0} s; the full copy is in “Записи\\Удалённые”"),
                 Ja => format!("記録「{file}」をトリミング（{a:.0}〜{b:.0} 秒）。元の記録は「Записи\\Удалённые」にあります"),
+            }
+        }
+        "unitsFound" => {
+            let names = |k: &str| -> String {
+                f.get(k)
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(|u| unit_name(lang, u))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    })
+                    .unwrap_or_default()
+            };
+            let (yes, no) = (names("answered"), names("silent"));
+            let dash = |x: String| if x.is_empty() { "—".to_string() } else { x };
+            match lang {
+                Ru => format!("Поиск блоков: отвечают — {}; молчат — {}", dash(yes), dash(no)),
+                En => format!("Unit finder: answering — {}; silent — {}", dash(yes), dash(no)),
+                Ja => format!("ユニット検索: 応答あり — {}、応答なし — {}", dash(yes), dash(no)),
             }
         }
         "disconnect" => match lang {

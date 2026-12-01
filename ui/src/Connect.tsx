@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { backend, SIMULATOR, type ConnectOptions, type PortInfo, type Progress, type RecordingInfo, type Unit } from "./api";
+import { asUiError, backend, SIMULATOR, type ConnectOptions, type PortInfo, type Progress, type RecordingInfo, type Unit, type UnitProbe } from "./api";
+import { Icon } from "./Icon";
 import type { Dict } from "./i18n";
 
 interface Props {
@@ -20,6 +21,25 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
   const [trace, setTrace] = useState(false);
   const [fullCheck, setFullCheck] = useState(false);
   const [unit, setUnit] = useState<Unit>("engine");
+  const [finding, setFinding] = useState(false);
+  // Kept in state: the block is re-created after a search and must stay open.
+  const [advanced, setAdvanced] = useState(!!simRecording);
+  const [found, setFound] = useState<UnitProbe[] | null>(null);
+  const [findError, setFindError] = useState<string | null>(null);
+
+  const find = async () => {
+    setFinding(true);
+    setFound(null);
+    setFindError(null);
+    try {
+      setFound(await backend.findUnits(port || SIMULATOR));
+    } catch (e) {
+      const err = asUiError(e);
+      setFindError(t.errors[err.kind] ?? err.message);
+    } finally {
+      setFinding(false);
+    }
+  };
 
   const refresh = async () => {
     const list = await backend.listPorts();
@@ -32,7 +52,10 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
     backend.listRecordings().then(setRecordings, () => setRecordings([]));
   }, []);
 
-  useEffect(() => setSim(simRecording ?? ""), [simRecording]);
+  useEffect(() => {
+    setSim(simRecording ?? "");
+    if (simRecording) setAdvanced(true);
+  }, [simRecording]);
 
   const opts = (simulated: boolean): ConnectOptions => ({
     unit,
@@ -43,7 +66,7 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
 
   const pct = progress ? (progress.total ? progress.done / progress.total : 0) : 0;
   const stageText = progress
-    ? `${t.stages[progress.stage]}${progress.stage === "probe" ? ` ${progress.done}/${progress.total}` : ""}`
+    ? `${t.stages[progress.stage]}${progress.stage === "probe" || progress.stage === "find" ? ` ${progress.done}/${progress.total}` : ""}`
     : t.connecting;
 
   return (
@@ -91,7 +114,7 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
           </div>
         )}
 
-        {busy ? (
+        {busy || finding ? (
           <div className="progress" aria-live="polite">
             <div className="progress-bar">
               <div style={{ width: `${Math.round(pct * 100)}%` }} />
@@ -109,7 +132,7 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
                 <small>{sim ? sim.replace(/\.ecrec$/, "") : t.simulatorHint}</small>
               </button>
             </div>
-            <details className="advanced" open={!!simRecording}>
+            <details className="advanced" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
               <summary>{t.advanced}</summary>
               <label className="field">
                 <span>{t.simFrom}</span>
@@ -132,6 +155,25 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
                 <input type="checkbox" checked={fullCheck} onChange={(e) => setFullCheck(e.target.checked)} />
                 {t.fullCheckOpt}
               </label>
+              <div className="finder">
+                <button className="secondary small" onClick={find}>
+                  {t.finder.button(port || t.simulator)}
+                </button>
+                <p className="fine">{t.finder.hint}</p>
+                {findError && <p className="fine unverified">{findError}</p>}
+                {found && (
+                  <ul className="finder-list">
+                    {found.map((u) => (
+                      <li key={u.init} className={u.answered ? "ok" : ""}>
+                        <Icon kind={u.answered ? "ok" : "none"} />
+                        <b>{t.finder.units[u.unit]}</b> <code>FF FF {u.init}</code>
+                        <span>{u.answered ? t.finder.answered : u.heard ? t.finder.heard(u.heard) : t.finder.silent}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {found && <p className="fine">{t.finder.absNote}</p>}
+              </div>
             </details>
           </>
         )}

@@ -10,6 +10,8 @@ import type { Dict, Lang } from "./i18n";
 import type { Series } from "./Live";
 import { engineState, isWarm, lastWindow, o2Swings, stateHeld } from "./norms";
 import { formulaText, refreshTimingCal, setTimingCalEnabled, useTimingCal } from "./timingCal";
+import { setSpeedCal, speedFactor, tyreDiameter, useSpeedCal } from "./speedCal";
+import { Chart } from "./Chart";
 import { Icon } from "./Icon";
 
 interface BodyProps {
@@ -22,6 +24,8 @@ interface Ctx {
   lang: Lang;
   latest: Record<string, number>;
   history: Map<string, Series>;
+  /// Up to 15 minutes, for slow checks such as the thermostat.
+  longHistory?: Map<string, Series>;
   now: number;
   live: boolean;
   save(check: string, summary: string, data: Record<string, unknown>): Promise<void>;
@@ -468,6 +472,190 @@ function SavedList({ saved, lang }: { saved: CheckRecord[]; lang: Lang }) {
   );
 }
 
+// 8. Speed: Consult against GPS, and the correction for non-stock wheels.
+function SpeedCheck({ ctx, saved }: BodyProps) {
+  const { lang, history, now } = ctx;
+  const cal = useSpeedCal();
+  const k = speedFactor(cal);
+  const [gps, setGps] = useState("");
+  const raw = avg(lastWindow(history.get("speed"), now, 3000).values);
+  const g = parseFloat(gps.replace(",", "."));
+  const points = saved
+    .filter((s) => s.check === "speed")
+    .map((s) => ({ gps: Number(s.data.gps), consult: Number(s.data.consult) }))
+    .filter((p) => p.consult >= 10 && p.gps >= 10);
+  const ratio = points.length ? avg(points.map((p) => p.gps / p.consult)) : NaN;
+  const dA = tyreDiameter(cal.stock);
+  const dB = tyreDiameter(cal.current);
+  const pct = (f: number) => `${f >= 1 ? "+" : ""}${((f - 1) * 100).toFixed(1)} %`;
+  return (
+    <>
+      <p className="step">
+        {x(
+          "Скорость из блока (регистр 0B) на машине ещё не сверена: формула взята из таблиц Consult. Сверьте её с GPS — заодно получится поправка, если стоят колёса не штатного размера.",
+          "The speed from the unit (register 0B) has not been checked at the car yet: the formula comes from Consult tables. Check it against GPS — this also gives the correction for non-stock wheels.",
+        )[lang]}
+      </p>
+      <h4>{x("1. Сверка с GPS", "1. Against GPS")[lang]}</h4>
+      <p className="step">
+        {x(
+          "Едьте ровно 3–5 секунд (лучше 40, 60 и 80 км/ч), пассажир вводит скорость по GPS в телефоне и сохраняет. Спидометр для этого хуже — у него своя погрешность.",
+          "Drive steadily for 3–5 seconds (40, 60 and 80 km/h are best); a passenger types the GPS speed from a phone and saves. The speedometer is worse for this — it has its own error.",
+        )[lang]}
+      </p>
+      <div className="check-run">
+        <span className="readout">
+          {x("Consult (3 с, без поправки)", "Consult (3 s, uncorrected)")[lang]} <b className="num">{Number.isNaN(raw) ? "—" : raw.toFixed(0)}</b> km/h
+        </span>
+        <input className="deg" value={gps} placeholder={x("GPS, км/ч", "GPS, km/h")[lang]} onChange={(e) => setGps(e.target.value)} />
+        {!Number.isNaN(g) && !Number.isNaN(raw) && (
+          <SaveButton
+            key={`${g}-${Math.round(raw)}`}
+            ctx={ctx}
+            onSave={() => ctx.save("speed", `${x("Скорость", "Speed")[lang]}: GPS ${g} ↔ Consult ${raw.toFixed(0)} km/h`, { gps: g, consult: raw })}
+          />
+        )}
+      </div>
+      {!Number.isNaN(ratio) && (
+        <div className="check-run">
+          <span className="readout">
+            {x("По сохранённым точкам Consult занижает/завышает на", "From the saved points Consult is off by")[lang]} <b className="num">{pct(ratio)}</b> ({points.length})
+          </span>
+          <button className="secondary small" onClick={() => setSpeedCal({ ...cal, mode: "factor", factor: Number(ratio.toFixed(4)) })}>
+            {x("Применить как поправку", "Use as the correction")[lang]} ×{ratio.toFixed(3)}
+          </button>
+        </div>
+      )}
+      <SavedList saved={saved.filter((s) => s.check === "speed")} lang={lang} />
+
+      <h4>{x("2. Поправка", "2. Correction")[lang]}</h4>
+      <div className="seg speed-mode">
+        {(["off", "tyres", "factor"] as const).map((m) => (
+          <button key={m} className={cal.mode === m ? "on" : ""} onClick={() => setSpeedCal({ ...cal, mode: m })}>
+            {{ off: x("нет", "none"), tyres: x("по размеру шин", "from tyre sizes"), factor: x("коэффициент", "factor") }[m][lang]}
+          </button>
+        ))}
+      </div>
+      {cal.mode === "tyres" && (
+        <div className="check-run">
+          <label className="tyre">
+            {x("штатные", "stock")[lang]}
+            <input className="deg" value={cal.stock} placeholder="215/65R16" onChange={(e) => setSpeedCal({ ...cal, stock: e.target.value })} />
+            <small>{dA ? `⌀ ${dA.toFixed(0)} mm` : ""}</small>
+          </label>
+          <label className="tyre">
+            {x("стоят сейчас", "fitted now")[lang]}
+            <input className="deg" value={cal.current} placeholder="235/60R17" onChange={(e) => setSpeedCal({ ...cal, current: e.target.value })} />
+            <small>{dB ? `⌀ ${dB.toFixed(0)} mm` : ""}</small>
+          </label>
+        </div>
+      )}
+      {cal.mode === "tyres" && (
+        <p className="fine">
+          {x(
+            "Штатный размер — на табличке в проёме водительской двери или в руководстве по эксплуатации. Пример в поле — только формат записи.",
+            "The stock size is on the plate in the driver's door opening or in the owner's manual. The example in the field only shows the format.",
+          )[lang]}
+        </p>
+      )}
+      {cal.mode === "factor" && (
+        <div className="check-run">
+          <input
+            className="deg"
+            value={String(cal.factor)}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value.replace(",", "."));
+              if (!Number.isNaN(v)) setSpeedCal({ ...cal, factor: v });
+            }}
+          />
+          <span className="fine">{x("0,5–1,5; 1 — без поправки", "0.5–1.5; 1 means no change")[lang]}</span>
+        </div>
+      )}
+      <p className="readout">
+        {x("Сейчас скорость умножается на", "Speed is now multiplied by")[lang]} <b className="num">×{k.toFixed(3)}</b> ({pct(k)}){" "}
+        {x("— на плитках, графиках, в записях, отчёте и замере разгона.", "— on the tiles, charts, recordings, report and the acceleration test.")[lang]}
+      </p>
+    </>
+  );
+}
+
+// 9. Thermostat (p. 111): read-only, from the warm-up curve.
+function ThermostatCheck({ ctx }: BodyProps) {
+  const { lang, now, latest } = ctx;
+  const s = (ctx.longHistory ?? ctx.history).get("coolant");
+  const OPEN_C = 82;
+  if (!s || s.t.length < 2) return <p className="step">{T.startLive[lang]}</p>;
+  const first = s.v[0];
+  const last = s.v[s.v.length - 1];
+  const max = Math.max(...s.v);
+  const minutes = (s.t[s.t.length - 1] - s.t[0]) / 60_000;
+  const back = lastWindow(s, now, 180_000).values;
+  const change3 = back.length > 1 ? back[back.length - 1] - back[0] : NaN;
+  const running = (latest.rpm ?? 0) > 400;
+  const reached = s.t.find((_, i) => s.v[i] >= OPEN_C);
+  let note: string;
+  if (first >= OPEN_C - 2) {
+    note = {
+      ru: "Двигатель уже был прогрет, когда пошли живые данные. Чтобы увидеть работу термостата, начните с холодного двигателя.",
+      en: "The engine was already warm when live data started. To see the thermostat at work, start with a cold engine.",
+      ja: "データモニタ開始時にすでに暖機済みでした。サーモスタットの動きを見るには、冷えた状態から始めてください。",
+    }[lang];
+  } else if (max >= OPEN_C) {
+    const after = reached !== undefined ? ((reached - s.t[0]) / 60_000).toFixed(0) : null;
+    note = {
+      ru: `Дошла до ${OPEN_C} °C${after ? ` через ${after} мин` : ""}. Дальше рост должен остановиться около температуры открытия — термостат открылся.`,
+      en: `Reached ${OPEN_C} °C${after ? ` after ${after} min` : ""}. From here the rise should stop near the opening temperature — the thermostat has opened.`,
+      ja: `${OPEN_C} °C に達しました${after ? `（${after} 分後）` : ""}。ここから開弁温度付近で上昇が止まるはずです（サーモスタットが開いた状態）。`,
+    }[lang];
+  } else if (running && minutes >= 5 && !Number.isNaN(change3) && Math.abs(change3) < 1) {
+    note = {
+      ru: `Температура встала на ${last.toFixed(0)} °C — ниже, чем открывается термостат (${OPEN_C} °C). Так бывает, если термостат не закрывается до конца. На морозе на холостом ходу прогрев и так медленный: проверьте ещё раз с выключенной печкой или в движении.`,
+      en: `The temperature has stopped at ${last.toFixed(0)} °C — below the opening temperature (${OPEN_C} °C). This happens when the thermostat does not close fully. In frost at idle warm-up is slow anyway: check again with the heater off or while driving.`,
+      ja: `水温が ${last.toFixed(0)} °C で止まっています（開弁温度 ${OPEN_C} °C より低い）。サーモスタットが完全に閉じていない場合に起こります。氷点下のアイドリングではもともと暖機が遅いので、ヒーターを切るか走行中にもう一度確認してください。`,
+    }[lang];
+  } else {
+    note = x("Температура ещё растёт — термостат закрыт, так и должно быть до ~82 °C.", "Still rising — the thermostat is closed, as it should be until about 82 °C.")[lang];
+  }
+  return (
+    <>
+      <p className="step">
+        {
+          {
+            ru: `По руководству термостат начинает открываться при ${OPEN_C} °C, при 95 °C ход клапана больше 8 мм (с. 111; это проверка на снятом термостате). Здесь видно только, как идёт прогрев: начните с холодного двигателя и не выключайте живые данные. Программа держит последние 15 минут.`,
+            en: `The manual says the thermostat starts to open at ${OPEN_C} °C, with more than 8 mm lift at 95 °C (p. 111; that is a bench test). Here you see only how the warm-up goes: start with a cold engine and keep live data on. The app keeps the last 15 minutes.`,
+            ja: `整備書によるとサーモスタットは ${OPEN_C} °C で開き始め、95 °C でリフト 8 mm 以上です（p.111、単体での点検）。ここでは暖機の進み方だけがわかります。冷えた状態から始め、データモニタを止めないでください。直近 15 分を保持します。`,
+          }[lang]
+        }
+      </p>
+      <div className="check-run">
+        <span className="readout">
+          {x("было", "start")[lang]} <b className="num">{first.toFixed(0)}</b> °C
+        </span>
+        <span className="readout">
+          {x("сейчас", "now")[lang]} <b className="num">{last.toFixed(0)}</b> °C
+        </span>
+        <span className="readout">
+          {x("за", "over")[lang]} <b className="num">{minutes.toFixed(1)}</b> {x("мин", "min")[lang]}
+        </span>
+        <span className="readout">
+          {x("за 3 мин", "last 3 min")[lang]} <b className="num">{Number.isNaN(change3) ? "—" : `${change3 >= 0 ? "+" : ""}${change3.toFixed(1)}`}</b> °C
+        </span>
+      </div>
+      <Chart
+        lanes={[{ series: { id: "coolant", unit: "C", t: s.t, v: s.v }, name: x("Охлаждающая жидкость", "Coolant")[lang], unit: "°C" }]}
+        durationMs={Math.max(now, 60_000)}
+        marks={[]}
+        codeTimes={[]}
+        view={[s.t[0], Math.max(now, s.t[0] + 60_000)]}
+        onView={() => undefined}
+        laneHeight={140}
+        scale
+      />
+      <p className="step">{note}</p>
+    </>
+  );
+}
+
 const CHECKS = [
   { id: "idle", title: x("Обороты холостого хода", "Idle speed"), page: 138, Body: IdleCheck },
   { id: "mixture", title: x("Обратная связь по смеси (2000 об/мин)", "Mixture feedback (2000 rpm)"), page: 139, Body: MixtureCheck },
@@ -476,6 +664,8 @@ const CHECKS = [
   { id: "battery", title: x("Напряжение — сверка с мультиметром", "Battery — against a multimeter"), page: 144, Body: BatteryCheck },
   { id: "o2side", title: x("Стороны датчиков O2", "O2 sensor sides"), page: 142, Body: O2SideCheck },
   { id: "compression", title: x("Компрессия (Consult как тахометр)", "Compression (Consult as tachometer)"), page: 9, Body: CompressionCheck },
+  { id: "speed", title: x("Скорость — сверка с GPS и поправка на колёса", "Speed — against GPS, and wheel correction"), page: null, Body: SpeedCheck },
+  { id: "thermostat", title: x("Термостат — как идёт прогрев", "Thermostat — how the warm-up goes"), page: 111, Body: ThermostatCheck },
 ] as const;
 
 export function Checks(props: Omit<Ctx, "save"> & { onError(e: UiError): void }) {

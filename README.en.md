@@ -63,6 +63,9 @@ log (Advanced → exchange log) — that is how its specs can be added.
 | **Diagnostics in 10 minutes** | A step-by-step wizard: codes → warm-up → idle → 2000 rpm → automatic analysis against the manual; all in one recording with marks |
 | **Driving mode** | Four big numbers on a dark screen, marks on F1–F4 |
 | **Own alarms** | The bell on a tile: "warn me if above / below" — the tile blinks and a beep sounds |
+| **Unit finder** | Tries to connect to the units whose connect byte is published (A/T, S-HICAS, air conditioning, engine) and shows which answered |
+| **Acceleration test** | 0–60, 0–100, 60–100, 80–120 km/h or your own range; a guide for comparing before and after |
+| **Speed** | Checked against GPS; correction for non-stock wheels — from tyre sizes or a factor |
 | **Link** | If the cable slips out, the app gets the link back by itself (up to a minute) and keeps the same recording |
 | **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages; clearing codes with confirmation, saved to the log first |

@@ -2860,3 +2860,133 @@ button.primary.danger {
   display: flex;
   gap: 10px;
 }
+
+/* Unit finder */
+.finder {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.finder-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.finder-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--muted);
+}
+.finder-list li.ok {
+  color: var(--ink);
+}
+.finder-list code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.finder-list span {
+  margin-left: auto;
+}
+.check-body h4 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+  color: var(--navy);
+}
+.speed-mode {
+  margin: 6px 0;
+}
+label.tyre {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+label.tyre input {
+  width: 110px;
+}
+
+/* Acceleration test */
+.accel {
+  max-width: 900px;
+}
+.accel h2 {
+  margin: 0 0 8px;
+  color: var(--navy);
+}
+.accel-presets {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.accel-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 16px;
+}
+.accel-custom input {
+  width: 56px;
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+}
+.accel-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--navy);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+.accel-card.ready {
+  border-left-color: #2e7d32;
+}
+.accel-card.done {
+  border-left-color: var(--red);
+}
+.accel-speed b {
+  font-size: 64px;
+  line-height: 1;
+}
+.accel-bar {
+  height: 10px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  margin: 10px 0 14px;
+}
+.accel-bar i {
+  display: block;
+  height: 100%;
+  background: var(--navy);
+}
+.accel-state {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 16px;
+}
+.accel-state .go {
+  color: #2e7d32;
+  font-weight: 600;
+}
+.accel-state .big {
+  font-size: 36px;
+  font-weight: 600;
+}
+.accel-results {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.accel-results th,
+.accel-results td {
+  text-align: left;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.accel-results th {
+  color: var(--muted);
+  font-weight: 500;
+}

@@ -134,9 +134,16 @@ const DEG = "°BTDC";
 const map = (s: Series, f: TimingFit): Series => ({ ...s, unit: DEG, v: s.v.map((x) => f.a * x + f.b) });
 
 /// Raw timing series converted with the formula; other series and non-raw timing are untouched.
-export function calibrateRecording(rec: LoadedRecording, f: TimingFit | null): LoadedRecording {
-  if (!f || !rec.series.some((s) => s.id === "timing" && s.unit === "raw")) return rec;
-  return { ...rec, series: rec.series.map((s) => (s.id === "timing" && s.unit === "raw" ? map(s, f) : s)) };
+/// Also scales speed by `speedK` (wheel and tyre correction, 1 = none).
+export function calibrateRecording(rec: LoadedRecording, f: TimingFit | null, speedK = 1): LoadedRecording {
+  const timing = f && rec.series.some((s) => s.id === "timing" && s.unit === "raw");
+  if (!timing && speedK === 1) return rec;
+  return {
+    ...rec,
+    series: rec.series.map((s) =>
+      timing && s.id === "timing" && s.unit === "raw" ? map(s, f) : s.id === "speed" && speedK !== 1 ? { ...s, v: s.v.map((x) => x * speedK) } : s,
+    ),
+  };
 }
 
 export function calibrateParams(params: ParamInfo[], f: TimingFit | null): ParamInfo[] {
@@ -148,10 +155,22 @@ export function calibrateLive(
   latest: Record<string, number>,
   history: Map<string, LiveSeries>,
   f: TimingFit | null,
+  speedK = 1,
 ): [Record<string, number>, Map<string, LiveSeries>] {
-  if (!f || latest.timing === undefined) return [latest, history];
+  const timing = f && latest.timing !== undefined;
+  const speed = speedK !== 1 && latest.speed !== undefined;
+  if (!timing && !speed) return [latest, history];
   const h = new Map(history);
-  const s = history.get("timing");
-  if (s) h.set("timing", { ...s, v: s.v.map((x) => f.a * x + f.b) });
-  return [{ ...latest, timing: f.a * latest.timing + f.b }, h];
+  const out = { ...latest };
+  if (timing) {
+    const s = history.get("timing");
+    if (s) h.set("timing", { ...s, v: s.v.map((x) => f.a * x + f.b) });
+    out.timing = f.a * latest.timing + f.b;
+  }
+  if (speed) {
+    const s = history.get("speed");
+    if (s) h.set("speed", { ...s, v: s.v.map((x) => x * speedK) });
+    out.speed = latest.speed * speedK;
+  }
+  return [out, h];
 }

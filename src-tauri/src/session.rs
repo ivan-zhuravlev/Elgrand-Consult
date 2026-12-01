@@ -278,6 +278,96 @@ fn check_cached(
     Ok(true)
 }
 
+/// Units the finder knows from published Consult I tables, with the init byte of each.
+/// Only these are tried: any other byte could be a command for a unit that is already
+/// initialised (`C1` clears codes, for one), so the app never sweeps through all bytes.
+/// Sources: docs/protocol.md (EF, ED, EA) and the PLMS register table (E4 S-HICAS, DF A/C).
+pub const KNOWN_UNITS: [(u8, &str); 5] = [
+    (consult::ecu::cmd::INIT_AT, "at"),
+    (0xE4, "hicas"),
+    (0xDF, "aircon"),
+    (consult::ecu::cmd::INIT_ENGINE_1996, "engine1996"),
+    (consult::ecu::cmd::INIT_ENGINE, "engine"),
+];
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnitProbe {
+    init: String,
+    unit: &'static str,
+    answered: bool,
+    /// Bytes that came back when the expected answer did not.
+    heard: String,
+}
+
+/// Probes each known init byte on the port and reports who answered. Only init sequences and
+/// the stop byte are sent, as when connecting. Any open connection is closed first.
+pub fn probe_units<L: consult::link::Link>(
+    ecu: &mut Ecu<L>,
+    mut progress: impl FnMut(usize, usize),
+) -> Vec<UnitProbe> {
+    let mut out = Vec::new();
+    for (i, (init, unit)) in KNOWN_UNITS.iter().enumerate() {
+        progress(i, KNOWN_UNITS.len());
+        let answered = ecu.connect_unit(&[*init]).is_ok();
+        let heard = if answered {
+            String::new()
+        } else {
+            ecu.init_heard()
+                .iter()
+                .map(|b| format!("{b:02X}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        out.push(UnitProbe {
+            init: format!("{init:02X}"),
+            unit,
+            answered,
+            heard,
+        });
+    }
+    progress(KNOWN_UNITS.len(), KNOWN_UNITS.len());
+    out
+}
+
+#[tauri::command]
+pub async fn find_units(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    source: String,
+) -> CmdResult<Vec<UnitProbe>> {
+    let mut conn = lock(&state.conn)?;
+    stop_thread(&mut conn);
+    finish_recording(&state.rec);
+    *conn = Conn::None;
+    let link: BoxLink = if source == SIMULATOR {
+        Box::new(DemoLink::new(None))
+    } else {
+        Box::new(SerialLink::open(&source).map_err(|e| ui_error("port", format!("{source}: {e}")))?)
+    };
+    let mut ecu = Ecu::new(link);
+    let found = probe_units(&mut ecu, |done, total| {
+        let _ = app.emit(
+            "progress",
+            Progress {
+                stage: "find",
+                done,
+                total,
+            },
+        );
+    });
+    crate::applog::event(
+        "unitsFound",
+        serde_json::json!({
+            "source": source,
+            "simulated": source == SIMULATOR,
+            "answered": found.iter().filter(|u| u.answered).map(|u| u.unit).collect::<Vec<_>>(),
+            "silent": found.iter().filter(|u| !u.answered).map(|u| u.unit).collect::<Vec<_>>(),
+        }),
+    );
+    Ok(found)
+}
+
 #[tauri::command]
 // Tauri passes the UI's options as separate arguments.
 #[allow(clippy::too_many_arguments)]
@@ -988,6 +1078,17 @@ mod tests {
             &AtomicBool::new(true),
             Duration::from_secs(5)
         ));
+    }
+
+    #[test]
+    fn finder_sends_only_known_init_bytes() {
+        let mut ecu = Ecu::new(consult::sim::SimEcu::e50());
+        let found = probe_units(&mut ecu, |_, _| {});
+        let answered: Vec<&str> = found.iter().filter(|u| u.answered).map(|u| u.unit).collect();
+        assert_eq!(answered, ["engine"]);
+        // Nothing but the stop byte and init sequences went out.
+        let allowed: Vec<u8> = KNOWN_UNITS.iter().map(|(b, _)| *b).chain([0xFF, 0x30]).collect();
+        assert!(ecu.link().written.iter().all(|b| allowed.contains(b)));
     }
 
     #[test]

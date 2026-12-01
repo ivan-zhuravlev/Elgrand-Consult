@@ -39,6 +39,7 @@ fn main() {
             applog::read_app_log,
             files::save_log_table,
             files::delete_recording,
+            session::find_units,
             files::trim_recording,
             files::export_bundle,
             files::get_meta,

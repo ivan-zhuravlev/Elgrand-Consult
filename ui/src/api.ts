@@ -90,8 +90,16 @@ export interface Sample {
   dropped: number;
 }
 
+/// One known unit tried by the finder.
+export interface UnitProbe {
+  init: string;
+  unit: "engine" | "engine1996" | "at" | "hicas" | "aircon";
+  answered: boolean;
+  heard: string;
+}
+
 export interface Progress {
-  stage: "init" | "partNumber" | "probe" | "check";
+  stage: "init" | "partNumber" | "probe" | "check" | "find";
   done: number;
   total: number;
 }
@@ -197,6 +205,8 @@ export interface Backend {
   /// Keeps only the part fromMs..toMs; the full original goes to Записи\Удалённые.
   trimRecording(file: string, fromMs: number, toMs: number): Promise<void>;
   openFolder(which: "recordings" | "traces" | "bundles" | "home"): Promise<void>;
+  /// Tries the documented init bytes on the port and reports who answered.
+  findUnits(source: string): Promise<UnitProbe[]>;
   /// The program log as events, oldest first.
   readAppLog(): Promise<LogEvent[]>;
   /// Language of the readable program log file.
@@ -236,6 +246,7 @@ const tauriBackend: Backend = {
   exportBundle: () => invoke("export_bundle"),
   appLog: (line) => invoke("app_log", { line }),
   readAppLog: () => invoke("read_app_log"),
+  findUnits: (source) => invoke("find_units", { source }),
   setLogLang: (lang) => invoke("set_log_lang", { lang }),
   saveLogTable: (csv) => invoke("save_log_table", { csv }),
   saveCheck: (check, summary, data) => invoke("save_check", { check, summary, data }),
