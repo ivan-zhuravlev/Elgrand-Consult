@@ -1,7 +1,7 @@
 // Browser-only stand-in for the desktop backend, so the interface can be previewed without
 // Tauri. Values move around the E50 idle of 2026-11-30. The desktop app never uses this.
 
-import type { Backend, CheckRecord, ConnectInfo, FaultCode, RecordingMeta, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
+import type { Backend, CheckRecord, ConnectInfo, FaultCode, LogEvent, RecordingMeta, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
 
 const FAST = ["rpm", "maf_b1", "coolant", "o2_b1", "o2_b2", "speed", "battery", "tps", "inj_b1", "inj_b2", "timing", "aac", "alpha_b1", "alpha_b2", "bits_13"];
 const SLOW = ["learn_b1", "learn_b2", "bits_1e", "bits_1f", "bits_21", "reg_3B", "reg_3D", "reg_3E", "reg_3F", "reg_40", "reg_43", "reg_44", "reg_45", "reg_46", "reg_47"];
@@ -188,6 +188,29 @@ let recordings: RecordingInfo[] = [
   { file: "2026-11-30 16-02 Elgrand E50 (симулятор).ecrec", title: null, startedAt: "2026-11-30T16:02:11+07:00", durationMs: 30_000, simulated: true, partNumber: "23710-VE460", sizeBytes: 98_000, cutOff: false },
 ];
 
+// A day at the car, as the program log would have it (from a real session, times kept).
+const ev = (at: string, kind: string, f: Record<string, unknown> = {}): LogEvent => ({ at: `2026-12-01T${at}+07:00`, kind, ...f });
+const mockLog: LogEvent[] = [
+  ev("11:14:37", "start", { version: "0.14.0", os: "windows x86_64" }),
+  ev("11:22:44", "connect", { source: "COM3", simulated: false, unit: "engine" }),
+  ev("11:22:49", "connected", { init: "EF", partNumber: "23710-VE460", vehicle: "Nissan Elgrand E50", engine: "VG33E", recognized: true, params: 30, missing: 3 }),
+  ev("11:23:17", "liveStart", { recording: "2026-12-01 11-23 Elgrand E50.ecrec" }),
+  ev("11:41:18", "clearCodes", { before: ["21", "34"] }),
+  ev("11:41:19", "codesCleared", { after: [] }),
+  ev("11:46:22", "recordingSaved", { file: "2026-12-01 11-23 Elgrand E50.ecrec", seconds: 1385, dropped: 0 }),
+  ev("11:46:26", "disconnect"),
+  ev("11:46:30", "connect", { source: "COM3", simulated: false, unit: "at" }),
+  ev("11:46:32", "initHeard", { bytes: "" }),
+  ev("11:46:32", "error", { code: "no-answer", message: "the ECU does not answer (ignition on? cable in the socket?)" }),
+  ev("11:47:28", "connect", { source: "COM3", simulated: false, unit: "engine" }),
+  ev("11:47:29", "connected", { init: "EF", partNumber: "23710-VE460", vehicle: "Nissan Elgrand E50", engine: "VG33E", recognized: true, params: 30, missing: 3, registersFromCache: true }),
+  ev("11:48:27", "liveStart", { recording: "2026-12-01 11-48 Elgrand E50.ecrec" }),
+  ev("11:53:38", "recordingSaved", { file: "2026-12-01 11-48 Elgrand E50.ecrec", seconds: 312, dropped: 0 }),
+  ev("11:53:40", "disconnect"),
+  ev("12:15:44", "start", { version: "0.14.0", os: "windows x86_64" }),
+  ev("12:16:08", "bundle", { file: "Elgrand Consult 0.14.0 2026-12-01 12-16.zip", count: 6 }),
+];
+
 export const mockBackend: Backend = {
   async listPorts() {
     return [{ name: "COM3", description: "FT232R USB UART", ftdi: true }, { name: "COM1", description: null, ftdi: false }];
@@ -270,6 +293,14 @@ export const mockBackend: Backend = {
     return "Elgrand Consult 0.13.1 2026-12-01 15-04.zip";
   },
   async appLog() {},
+  async readAppLog() {
+    return mockLog;
+  },
+  async setLogLang() {},
+  async saveLogTable() {
+    await sleep(200);
+    return "журнал программы (таблица).csv";
+  },
   async saveCheck(check, summary, data) {
     checks.unshift({ at: new Date().toISOString(), check, summary, recording: null, data: data as Record<string, unknown> });
   },

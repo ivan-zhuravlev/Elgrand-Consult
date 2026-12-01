@@ -244,11 +244,26 @@ pub async fn export_csv(app: AppHandle, file: String) -> CmdResult<String> {
         .unwrap_or_default())
 }
 
+pub const LOG_TABLE: &str = "журнал программы (таблица).csv";
+
+/// Saves the log screen's table (built by the interface in its language) next to the program log
+/// and shows it in Explorer. The name is fixed, so the interface cannot write anywhere else.
+#[tauri::command]
+pub async fn save_log_table(app: AppHandle, csv: String) -> CmdResult<String> {
+    let path = app_dir(&app, "")?.join(LOG_TABLE);
+    let mut text = String::from("\u{FEFF}");
+    text.push_str(&csv);
+    fs::write(&path, text).map_err(|e| ui_error("files", e.to_string()))?;
+    let _ = app.opener().reveal_item_in_dir(&path);
+    Ok(LOG_TABLE.to_string())
+}
+
 #[tauri::command]
 pub async fn open_folder(app: AppHandle, which: String) -> CmdResult<()> {
     let sub = match which.as_str() {
         "traces" => TRACES_DIR,
         "bundles" => BUNDLES_DIR,
+        "home" => "",
         _ => RECORDINGS_DIR,
     };
     let dir = app_dir(&app, sub)?;
@@ -326,6 +341,13 @@ pub async fn export_bundle(app: AppHandle) -> CmdResult<String> {
             files.push((cache, "registers.json".to_string()));
         }
     }
+    for data in crate::applog::data_files() {
+        let inside = data
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        files.push((data, inside));
+    }
     let count = files.len();
     for (file, inside) in files {
         let Ok(bytes) = fs::read(&file) else { continue };
@@ -333,7 +355,7 @@ pub async fn export_bundle(app: AppHandle) -> CmdResult<String> {
         zip.write_all(&bytes).map_err(|e| err(&e))?;
     }
     zip.finish().map_err(|e| err(&e))?;
-    crate::applog::write(&format!("developer bundle: {name} ({count} files)"));
+    crate::applog::event("bundle", serde_json::json!({ "file": name, "count": count }));
     Ok(name)
 }
 

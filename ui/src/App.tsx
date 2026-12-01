@@ -20,6 +20,8 @@ import { Checks } from "./Checks";
 import { Recordings } from "./Recordings";
 import { Reference } from "./Reference";
 import { Report } from "./Report";
+import { AppLog } from "./AppLog";
+import { LONG_HISTORY_MS, Trends } from "./Trends";
 import { addVg33ePart, vg33eParts } from "./vg33eParts";
 import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
 
@@ -28,13 +30,13 @@ const HISTORY_MS = 60_000;
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = dicts[lang];
-  const [page, setPage] = useState<"diag" | "recordings" | "reference" | "report">("diag");
+  const [page, setPage] = useState<"diag" | "recordings" | "reference" | "report" | "log">("diag");
   const [conn, setConn] = useState<ConnectInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [notice, setNotice] = useState<{ text: string; file: string } | null>(null);
-  const [tab, setTab] = useState<"live" | "codes" | "checks">("live");
+  const [tab, setTab] = useState<"live" | "trends" | "codes" | "checks">("live");
   const [live, setLive] = useState(false);
   const [record, setRecord] = useState(true);
   const [recordingFile, setRecordingFile] = useState<string | null>(null);
@@ -66,6 +68,9 @@ export function App() {
 
   const latest = useRef<Record<string, number>>({});
   const history = useRef(new Map<string, Series>());
+  // Minutes of history for the Charts tab; trimmed in batches, not per sample.
+  const longHistory = useRef(new Map<string, Series>());
+  const marks = useRef<{ t: number; text: string }[]>([]);
   const now = useRef(0);
   const frameTimes = useRef<number[]>([]);
   const dropped = useRef(0);
@@ -92,6 +97,16 @@ export function App() {
             h.t.shift();
             h.v.shift();
           }
+          let l = longHistory.current.get(id);
+          if (!l) longHistory.current.set(id, (l = { t: [], v: [] }));
+          l.t.push(at);
+          l.v.push(v);
+          if (l.t[0] < at - LONG_HISTORY_MS - 30_000) {
+            let k = 0;
+            while (l.t[k] < at - LONG_HISTORY_MS) k++;
+            l.t.splice(0, k);
+            l.v.splice(0, k);
+          }
         }
       }),
       backend.onLiveEnded((e) => {
@@ -110,6 +125,8 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    // The readable program log is written in the interface language.
+    if (inTauri) void backend.setLogLang(lang).catch(() => undefined);
   }, [lang]);
 
   const changeLang = (l: Lang) => {
@@ -134,6 +151,8 @@ export function App() {
   const resetData = () => {
     latest.current = {};
     history.current = new Map();
+    longHistory.current = new Map();
+    marks.current = [];
     now.current = 0;
     clockOffset.current = 0;
     dropped.current = 0;
@@ -193,6 +212,7 @@ export function App() {
   };
 
   const addMark = async (text: string) => {
+    marks.current.push({ t: now.current, text });
     await run(() => backend.addMark(text));
   };
 
@@ -224,6 +244,7 @@ export function App() {
   // The timing formula applies only where the unit shows timing raw (E50).
   const fit = conn?.params.some((p) => p.id === "timing" && p.unit === "raw") ? activeFit(timingCal) : null;
   const [liveLatest, liveHistory] = calibrateLive(latest.current, history.current, fit);
+  const longLive = tab === "trends" ? calibrateLive(latest.current, longHistory.current, fit)[1] : longHistory.current;
 
   const nowMs = performance.now();
   frameTimes.current = frameTimes.current.filter((x) => x > nowMs - 1000);
@@ -241,7 +262,7 @@ export function App() {
           </div>
         </div>
         <nav className="pages">
-          {(["diag", "recordings", "report", "reference"] as const).map((p) => (
+          {(["diag", "recordings", "report", "reference", "log"] as const).map((p) => (
             <button key={p} className={page === p ? "active" : ""} onClick={() => setPage(p)}>
               {t.nav[p]}
               {p === "diag" && live && recordingFile && <i className="rec-pip" />}
@@ -282,7 +303,9 @@ export function App() {
         </div>
       )}
 
-      {page === "report" ? (
+      {page === "log" ? (
+        <AppLog t={t} lang={lang} onError={setError} />
+      ) : page === "report" ? (
         <Report t={t} lang={lang} conn={conn} codes={codes} onError={setError} />
       ) : page === "reference" ? (
         <main className="main">
@@ -333,7 +356,7 @@ export function App() {
               {conn.traceFile && <p className="fine">{t.traceOn(conn.traceFile)}</p>}
             </div>
             <nav className="tabs">
-              {(conn.unit === "at" || !conn.recognized ? (["live", "codes"] as const) : (["live", "codes", "checks"] as const)).map((k) => (
+              {(conn.unit === "at" || !conn.recognized ? (["live", "trends", "codes"] as const) : (["live", "trends", "codes", "checks"] as const)).map((k) => (
                 <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
                   <span>{t.tabs[k]}</span>
                   {k === "codes" && codes && codes.length > 0 && <em>{codes.length}</em>}
@@ -354,6 +377,23 @@ export function App() {
                 missing={conn.missing}
                 latest={liveLatest}
                 history={liveHistory}
+                now={now.current}
+                live={live}
+                fps={frameTimes.current.length}
+                dropped={dropped.current}
+                recordingFile={recordingFile}
+                record={record}
+                onRecordChange={setRecord}
+                onMark={addMark}
+                onStart={startLive}
+                onStop={stopLive}
+              />
+            ) : tab === "trends" ? (
+              <Trends
+                t={t}
+                params={calibrateParams(conn.params, fit)}
+                history={longLive}
+                marks={marks.current}
                 now={now.current}
                 live={live}
                 fps={frameTimes.current.length}

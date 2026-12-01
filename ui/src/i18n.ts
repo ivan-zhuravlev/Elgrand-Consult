@@ -6,7 +6,61 @@ import { ja } from "./i18n-ja";
 export type Lang = "ru" | "en" | "ja";
 
 const ru = {
-  nav: { diag: "Диагностика", recordings: "Записи", report: "Отчёт", reference: "Справочник" },
+  nav: { diag: "Диагностика", recordings: "Записи", report: "Отчёт", reference: "Справочник", log: "Журнал" },
+  log: {
+    title: "Журнал программы",
+    intro: "Что делала программа и что пошло не так — простыми словами. То же самое лежит в папке программы в файле «журнал программы.txt» (открывается Блокнотом).",
+    refresh: "Обновить",
+    table: "Таблица для Excel",
+    tableSaved: (f: string) => `Сохранено в папке программы: ${f}`,
+    openFolder: "Открыть папку",
+    filters: { all: "Всё", problems: "Только проблемы", link: "Подключения", work: "Записи и коды" },
+    totals: {
+      starts: "запусков программы",
+      connected: "удачных подключений",
+      failed: "неудачных подключений",
+      recorded: "записано данных",
+      clears: "стираний кодов",
+      crashes: "сбоев программы",
+    },
+    launch: (date: string, version: string) => `Запуск ${date} · версия ${version}`,
+    lasted: (d: string) => `работала ${d}`,
+    empty: "Пока пусто. Журнал в таком виде ведётся с версии 0.14.0; более ранние события остались только в текстовом файле.",
+    noMatch: "Под этот фильтр ничего не подходит.",
+    simulator: "симулятор",
+    engine: "блок двигателя",
+    at: "блок АКПП",
+    ev: {
+      connect: (src: string, unit: string) => `Подключение: ${src}, ${unit}`,
+      connected: (veh: string, pn: string, params: number, missing: number) =>
+        `Связь есть: ${veh}, номер ЭБУ ${pn}. Параметров: ${params}${missing ? `, не отдаёт: ${missing}` : ""}`,
+      notRecognized: "двигатель не распознан",
+      initSilent: "Блок молчит: в ответ не пришло ни одного байта.",
+      initHeard: (b: string) => `Что-то пришло, но не тот ответ: ${b}`,
+      liveStart: (rec: string | null) => (rec ? `Живые данные, идёт запись «${rec}»` : "Живые данные (без записи)"),
+      liveStop: "Живые данные остановлены",
+      recordingSaved: (file: string, dur: string, dropped: number) =>
+        `Запись сохранена: «${file}», ${dur}, ${dropped ? `потеряно кадров: ${dropped}` : "без потерь"}`,
+      disconnect: "Отключение",
+      clearCodes: (list: string) => `Стирание кодов по вашей команде. Было: ${list || "нет кодов"}`,
+      codesCleared: (list: string) => (list ? `После стирания остались: ${list} — неисправность, скорее всего, есть сейчас` : "После стирания кодов нет"),
+      bundle: (file: string, n: number) => `Собран архив для разработчика: «${file}», файлов: ${n}`,
+      crash: (what: string) => `Сбой программы: ${what}. Пришлите архив для разработчика.`,
+      note: (text: string) => `Заметка программы: ${text}`,
+    },
+    dur: (s: number) => {
+      const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = Math.round(s % 60);
+      return h ? `${h} ч ${String(m).padStart(2, "0")} мин` : m ? `${m} мин ${String(x).padStart(2, "0")} с` : `${x} с`;
+    },
+    csvHead: ["Дата", "Время", "Событие", "Итог", "Описание", "Технические подробности"],
+    outcome: { ok: "успешно", bad: "проблема", info: "" },
+    kinds: {
+      start: "Запуск программы", connect: "Подключение", connected: "Связь есть", initHeard: "Ответ блока", error: "Ошибка",
+      liveStart: "Живые данные", liveStop: "Остановка", recordingSaved: "Запись сохранена", disconnect: "Отключение",
+      clearCodes: "Стирание кодов", codesCleared: "Коды после стирания", bundle: "Архив для разработчика", crash: "Сбой программы", note: "Заметка",
+    } as Record<string, string>,
+  },
+
   report: {
     title: "Отчёт",
     print: "Печать / PDF",
@@ -156,7 +210,15 @@ const ru = {
   source: "Источник",
   simulated: "Симулятор (запись)",
   disconnect: "Отключиться",
-  tabs: { live: "Живые данные", codes: "Коды неисправностей", checks: "Проверки" },
+  tabs: { live: "Живые данные", trends: "Графики", codes: "Коды неисправностей", checks: "Проверки" },
+  trendsPick: "Графики (до 6)",
+  trendsChange: "изменить",
+  trendsWindow: "Сколько видно",
+  trendsMin: (n: number) => `${n} мин`,
+  trendsFollow: "Вернуться к текущему моменту",
+  trendsPaused: "Вы смотрите прошлое — графики не двигаются.",
+  trendsHint: "Колесо мыши — приблизить, перетаскивание — сдвинуть, двойной щелчок — всё, что есть. Программа держит последние 15 минут; полная поездка — во вкладке «Записи».",
+  trendsNone: "Выберите хотя бы один параметр.",
   start: "Старт",
   stop: "Стоп",
   framesPerSec: "кадров/с",
@@ -316,7 +378,61 @@ const ru = {
 type Dict = typeof ru;
 
 const en: Dict = {
-  nav: { diag: "Diagnostics", recordings: "Recordings", report: "Report", reference: "Reference" },
+  nav: { diag: "Diagnostics", recordings: "Recordings", report: "Report", reference: "Reference", log: "Log" },
+  log: {
+    title: "Program log",
+    intro: "What the program did and what went wrong, in plain words. The same is in the program folder as “журнал программы.txt” (opens in Notepad).",
+    refresh: "Refresh",
+    table: "Table for Excel",
+    tableSaved: (f: string) => `Saved in the program folder: ${f}`,
+    openFolder: "Open folder",
+    filters: { all: "Everything", problems: "Problems only", link: "Connections", work: "Recordings and codes" },
+    totals: {
+      starts: "program starts",
+      connected: "successful connections",
+      failed: "failed connections",
+      recorded: "of data recorded",
+      clears: "code clearings",
+      crashes: "program crashes",
+    },
+    launch: (date: string, version: string) => `Started ${date} · version ${version}`,
+    lasted: (d: string) => `ran for ${d}`,
+    empty: "Nothing yet. This log is kept from version 0.14.0; earlier events are only in the text file.",
+    noMatch: "Nothing matches this filter.",
+    simulator: "simulator",
+    engine: "engine unit",
+    at: "A/T unit",
+    ev: {
+      connect: (src: string, unit: string) => `Connecting: ${src}, ${unit}`,
+      connected: (veh: string, pn: string, params: number, missing: number) =>
+        `Connected: ${veh}, ECU part number ${pn}. Parameters: ${params}${missing ? `, not given: ${missing}` : ""}`,
+      notRecognized: "engine not recognised",
+      initSilent: "The unit is silent: not a single byte came back.",
+      initHeard: (b: string) => `Something came back, but not the expected answer: ${b}`,
+      liveStart: (rec: string | null) => (rec ? `Live data, recording “${rec}”` : "Live data (not recording)"),
+      liveStop: "Live data stopped",
+      recordingSaved: (file: string, dur: string, dropped: number) =>
+        `Recording saved: “${file}”, ${dur}, ${dropped ? `frames lost: ${dropped}` : "nothing lost"}`,
+      disconnect: "Disconnected",
+      clearCodes: (list: string) => `Clearing codes at your command. Before: ${list || "none"}`,
+      codesCleared: (list: string) => (list ? `Still there after clearing: ${list} — the fault is most likely present now` : "No codes after clearing"),
+      bundle: (file: string, n: number) => `Developer bundle packed: “${file}”, ${n} files`,
+      crash: (what: string) => `Program crash: ${what}. Please send the developer bundle.`,
+      note: (text: string) => `Program note: ${text}`,
+    },
+    dur: (s: number) => {
+      const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = Math.round(s % 60);
+      return h ? `${h} h ${String(m).padStart(2, "0")} min` : m ? `${m} min ${String(x).padStart(2, "0")} s` : `${x} s`;
+    },
+    csvHead: ["Date", "Time", "Event", "Outcome", "Description", "Technical details"],
+    outcome: { ok: "ok", bad: "problem", info: "" },
+    kinds: {
+      start: "Program start", connect: "Connecting", connected: "Connected", initHeard: "Unit reply", error: "Error",
+      liveStart: "Live data", liveStop: "Stopped", recordingSaved: "Recording saved", disconnect: "Disconnected",
+      clearCodes: "Clearing codes", codesCleared: "Codes after clearing", bundle: "Developer bundle", crash: "Program crash", note: "Note",
+    } as Record<string, string>,
+  },
+
   report: {
     title: "Report",
     print: "Print / PDF",
@@ -466,7 +582,15 @@ const en: Dict = {
   source: "Source",
   simulated: "Simulator (recording)",
   disconnect: "Disconnect",
-  tabs: { live: "Live data", codes: "Fault codes", checks: "Checks" },
+  tabs: { live: "Live data", trends: "Charts", codes: "Fault codes", checks: "Checks" },
+  trendsPick: "Charts (up to 6)",
+  trendsChange: "change",
+  trendsWindow: "Time shown",
+  trendsMin: (n: number) => `${n} min`,
+  trendsFollow: "Back to now",
+  trendsPaused: "You are looking at the past — the charts are not moving.",
+  trendsHint: "Mouse wheel zooms, drag moves, double-click shows everything there is. The app keeps the last 15 minutes; the full drive is under Recordings.",
+  trendsNone: "Choose at least one parameter.",
   start: "Start",
   stop: "Stop",
   framesPerSec: "frames/s",

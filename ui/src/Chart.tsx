@@ -32,9 +32,13 @@ interface Props {
   onView(v: [number, number]): void;
   /// Render at 3× for print.
   print?: boolean;
+  /// Lane height in px (default 76); the live charts use taller lanes.
+  laneHeight?: number;
+  /// Print each lane's visible min and max at its right edge.
+  scale?: boolean;
 }
 
-const LANE_H = 76;
+const DEFAULT_LANE_H = 76;
 const AXIS_H = 26;
 const MIN_SPAN = 2000;
 
@@ -59,7 +63,8 @@ function niceStep(spanMs: number, px: number): number {
   return steps.find((s) => s >= target) ?? 3_600_000;
 }
 
-export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, view, onView, print }: Props) {
+export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, view, onView, print, laneHeight, scale }: Props) {
+  const LANE_H = laneHeight ?? DEFAULT_LANE_H;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(800);
@@ -194,6 +199,14 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
       if (lanes[k].compare) plot(lanes[k].compare as Series, r.b, red, 1.3);
       plot(series, r.a, navy, 1.6);
       g.lineWidth = 1;
+      if (scale && r.a) {
+        const pad = (r.hi - r.lo) / 1.2 * 0.1;
+        g.fillStyle = muted;
+        g.textAlign = "right";
+        g.fillText(formatValue(series.id, r.hi - pad), width - 6, y0 + 12);
+        g.fillText(formatValue(series.id, r.lo + pad), width - 6, y0 + LANE_H - 12);
+        g.textAlign = "left";
+      }
     });
 
     // Marks and fault code reads across all lanes.
@@ -238,7 +251,7 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
       g.lineTo(x, height - AXIS_H);
       g.stroke();
     }
-  }, [lanes, ranges, width, height, t0, t1, hover, marks, compareMarks, codeTimes, xOf, print]);
+  }, [lanes, ranges, width, height, t0, t1, hover, marks, compareMarks, codeTimes, xOf, print, LANE_H, scale]);
 
   // Wheel zoom needs a non-passive listener.
   useEffect(() => {

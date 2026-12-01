@@ -251,12 +251,25 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
   );
 }
 
-export function Live(props: Props) {
-  const { t, params, latest, history, now, live, fps, dropped } = props;
-  const fast = params.filter((p) => p.fast);
-  const slow = params.filter((p) => !p.fast && !p.id.startsWith("reg_"));
-  const unknown = params.filter((p) => p.id.startsWith("reg_"));
-  const started = Object.keys(latest).length > 0;
+export interface LiveBarProps {
+  t: Dict;
+  live: boolean;
+  fps: number;
+  dropped: number;
+  now: number;
+  started: boolean;
+  recordingFile: string | null;
+  record: boolean;
+  legend?: boolean;
+  onRecordChange(on: boolean): void;
+  onMark(text: string): void;
+  onStart(): void;
+  onStop(): void;
+}
+
+/// Start/stop, link stats and the mark bar: shared by the live tiles and the long charts.
+export function LiveBar(props: LiveBarProps) {
+  const { t, live, fps, dropped, now, started } = props;
   const [mark, setMark] = useState("");
   // Shown for a few seconds after a mark is put, so it is clear the press worked.
   const [placed, setPlaced] = useState<{ text: string; at: number } | null>(null);
@@ -276,7 +289,7 @@ export function Live(props: Props) {
   };
 
   return (
-    <div className="live">
+    <>
       <div className="live-bar">
         {live ? (
           <button className="stop" onClick={props.onStop}>
@@ -309,6 +322,7 @@ export function Live(props: Props) {
             {t.elapsed} <b>{started ? clock(now) : "—"}</b>
           </span>
         </div>
+        {props.legend && (
         <div className="legend">
           <span>
             <Icon kind="car" /> {t.legend.car}
@@ -320,6 +334,7 @@ export function Live(props: Props) {
             <Icon kind="none" /> {t.legend.none}
           </span>
         </div>
+        )}
       </div>
 
       {live && props.recordingFile && (
@@ -347,6 +362,19 @@ export function Live(props: Props) {
         </form>
       )}
 
+    </>
+  );
+}
+
+export function Live(props: Props) {
+  const { t, params, latest, history, now, live } = props;
+  const fast = params.filter((p) => p.fast);
+  const slow = params.filter((p) => !p.fast && !p.id.startsWith("reg_"));
+  const unknown = params.filter((p) => p.id.startsWith("reg_"));
+  const started = Object.keys(latest).length > 0;
+  return (
+    <div className="live">
+      <LiveBar {...props} started={started} legend />
       {!started && !live && <p className="empty big">{t.waiting}</p>}
 
       {started && latest.coolant !== undefined && latest.coolant < 80 && (

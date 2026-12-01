@@ -6,13 +6,15 @@ mod files;
 mod links;
 mod session;
 
+use tauri::Manager;
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(session::AppState::default())
         .setup(|app| {
-            if let Ok(dir) = files::app_dir(app.handle(), "") {
-                applog::init(dir);
+            if let (Ok(docs), Ok(data)) = (files::app_dir(app.handle(), ""), app.path().app_data_dir()) {
+                applog::init(docs, data);
             }
             Ok(())
         })
@@ -33,6 +35,9 @@ fn main() {
             files::open_folder,
             session::clear_codes,
             applog::app_log,
+            applog::set_log_lang,
+            applog::read_app_log,
+            files::save_log_table,
             files::export_bundle,
             files::get_meta,
             files::set_meta,

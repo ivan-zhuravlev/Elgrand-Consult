@@ -6,7 +6,61 @@ const MANUAL = "整備書 Nissan Elgrand E50 1997–2002（«Автонавиг�
 const O2_WHEN = "水温 70–100 °C、車速 70–100 km/h、1800–2650 rpm で出力が 0.2–0.4 V に 45 秒以上とどまる、または 2 V 超が 5 秒以上";
 
 export const ja: Dict = {
-  nav: { diag: "診断", recordings: "記録", report: "レポート", reference: "資料" },
+  nav: { diag: "診断", recordings: "記録", report: "レポート", reference: "資料", log: "ログ" },
+  log: {
+    title: "プログラムのログ",
+    intro: "プログラムが何をしたか、何がうまくいかなかったかをわかりやすく表示します。同じ内容がプログラムのフォルダの「журнал программы.txt」にもあります（メモ帳で開けます）。",
+    refresh: "更新",
+    table: "Excel 用の表",
+    tableSaved: (f: string) => `プログラムのフォルダに保存しました: ${f}`,
+    openFolder: "フォルダを開く",
+    filters: { all: "すべて", problems: "問題のみ", link: "接続", work: "記録とコード" },
+    totals: {
+      starts: "起動回数",
+      connected: "接続成功",
+      failed: "接続失敗",
+      recorded: "記録時間",
+      clears: "コード消去",
+      crashes: "異常終了",
+    },
+    launch: (date: string, version: string) => `起動 ${date} · バージョン ${version}`,
+    lasted: (d: string) => `稼働 ${d}`,
+    empty: "まだ記録がありません。このログはバージョン 0.14.0 から記録されます。それ以前の出来事はテキストファイルにのみ残っています。",
+    noMatch: "このフィルタに該当する項目はありません。",
+    simulator: "シミュレータ",
+    engine: "エンジン ECU",
+    at: "AT ECU",
+    ev: {
+      connect: (src: string, unit: string) => `接続開始: ${src}、${unit}`,
+      connected: (veh: string, pn: string, params: number, missing: number) =>
+        `接続完了: ${veh}、ECU 品番 ${pn}。項目数 ${params}${missing ? `、未対応 ${missing}` : ""}`,
+      notRecognized: "エンジン不明",
+      initSilent: "応答なし: 1 バイトも返ってきません。",
+      initHeard: (b: string) => `応答はありましたが想定外です: ${b}`,
+      liveStart: (rec: string | null) => (rec ? `データモニタ開始、記録「${rec}」` : "データモニタ開始（記録なし）"),
+      liveStop: "データモニタ停止",
+      recordingSaved: (file: string, dur: string, dropped: number) =>
+        `記録を保存: 「${file}」、${dur}、${dropped ? `欠落フレーム ${dropped}` : "欠落なし"}`,
+      disconnect: "切断",
+      clearCodes: (list: string) => `指示によりコード消去。消去前: ${list || "なし"}`,
+      codesCleared: (list: string) => (list ? `消去後も残ったコード: ${list}（現在も故障している可能性が高い）` : "消去後のコードなし"),
+      bundle: (file: string, n: number) => `開発者向けファイルを作成: 「${file}」、${n} 件`,
+      crash: (what: string) => `プログラム異常終了: ${what}。開発者向けファイルを送ってください。`,
+      note: (text: string) => `プログラムのメモ: ${text}`,
+    },
+    dur: (s: number) => {
+      const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = Math.round(s % 60);
+      return h ? `${h}時間${String(m).padStart(2, "0")}分` : m ? `${m}分${String(x).padStart(2, "0")}秒` : `${x}秒`;
+    },
+    csvHead: ["日付", "時刻", "イベント", "結果", "内容", "技術的な詳細"],
+    outcome: { ok: "成功", bad: "問題", info: "" },
+    kinds: {
+      start: "起動", connect: "接続開始", connected: "接続完了", initHeard: "ユニットの応答", error: "エラー",
+      liveStart: "データモニタ", liveStop: "停止", recordingSaved: "記録を保存", disconnect: "切断",
+      clearCodes: "コード消去", codesCleared: "消去後のコード", bundle: "開発者向けファイル", crash: "異常終了", note: "メモ",
+    } as Record<string, string>,
+  },
+
   report: {
     title: "レポート",
     print: "印刷 / PDF",
@@ -156,7 +210,15 @@ export const ja: Dict = {
   source: "接続先",
   simulated: "シミュレータ（記録）",
   disconnect: "切断",
-  tabs: { live: "データモニタ", codes: "故障コード", checks: "点検" },
+  tabs: { live: "データモニタ", trends: "グラフ", codes: "故障コード", checks: "点検" },
+  trendsPick: "グラフ（最大 6 つ）",
+  trendsChange: "変更",
+  trendsWindow: "表示時間",
+  trendsMin: (n: number) => `${n} 分`,
+  trendsFollow: "現在に戻る",
+  trendsPaused: "過去を表示中です。グラフは止まっています。",
+  trendsHint: "ホイールで拡大、ドラッグで移動、ダブルクリックで全体表示。直近 15 分を保持します。走行全体は「記録」で見られます。",
+  trendsNone: "項目を 1 つ以上選んでください。",
   start: "開始",
   stop: "停止",
   framesPerSec: "フレーム/秒",

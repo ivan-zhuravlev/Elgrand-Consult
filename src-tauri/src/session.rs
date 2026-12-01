@@ -84,7 +84,10 @@ impl From<consult::Error> for UiError {
             kind: e.kind(),
             message: e.to_string(),
         };
-        crate::applog::write(&format!("error {}: {}", error.kind, error.message));
+        crate::applog::event(
+            "error",
+            serde_json::json!({ "code": error.kind, "message": error.message }),
+        );
         error
     }
 }
@@ -94,7 +97,10 @@ pub fn ui_error(kind: &'static str, message: impl Into<String>) -> UiError {
         kind,
         message: message.into(),
     };
-    crate::applog::write(&format!("error {}: {}", error.kind, error.message));
+    crate::applog::event(
+        "error",
+        serde_json::json!({ "code": error.kind, "message": error.message }),
+    );
     error
 }
 
@@ -197,12 +203,10 @@ fn stop_thread(conn: &mut Conn) -> bool {
 fn finish_recording(rec: &SharedRecorder) -> Option<String> {
     let r = rec.lock().ok()?.take()?;
     let _ = r.writer.end(r.start.elapsed(), r.dropped);
-    crate::applog::write(&format!(
-        "recording saved: {} ({:.0} s, {} dropped frames)",
-        r.file,
-        r.start.elapsed().as_secs_f64(),
-        r.dropped
-    ));
+    crate::applog::event(
+        "recordingSaved",
+        serde_json::json!({ "file": r.file, "seconds": r.start.elapsed().as_secs_f64().round(), "dropped": r.dropped }),
+    );
     Some(r.file)
 }
 
@@ -282,10 +286,16 @@ pub async fn connect(
     vg33e_parts: Option<Vec<String>>,
 ) -> CmdResult<ConnectInfo> {
     let at = unit.as_deref() == Some("at");
-    crate::applog::write(&format!(
-        "connect: {source}, unit {}, full check {full_check}, exchange log {trace}",
-        if at { "A/T" } else { "engine" }
-    ));
+    crate::applog::event(
+        "connect",
+        serde_json::json!({
+            "source": source,
+            "simulated": source == SIMULATOR,
+            "unit": if at { "at" } else { "engine" },
+            "fullCheck": full_check,
+            "trace": trace,
+        }),
+    );
     let mut conn = lock(&state.conn)?;
     stop_thread(&mut conn);
     finish_recording(&state.rec);
@@ -330,19 +340,12 @@ pub async fn connect(
         Err(e) => {
             // Silence and a wrong reply need different fixes, so record which it was.
             let heard = ecu.init_heard();
-            crate::applog::write(&if heard.is_empty() {
-                "init: no bytes came back".to_string()
-            } else {
-                format!(
-                    "init: {} byte(s) came back, but not the expected answer: {}",
-                    heard.len(),
-                    heard
-                        .iter()
-                        .map(|b| format!("{b:02X}"))
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                )
-            });
+            let bytes = heard
+                .iter()
+                .map(|b| format!("{b:02X}"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            crate::applog::event("initHeard", serde_json::json!({ "bytes": bytes }));
             return Err(e.into());
         }
     };
@@ -423,20 +426,19 @@ pub async fn connect(
         from_cache,
         trace_file,
     };
-    crate::applog::write(&format!(
-        "connected: init {:02X}, part number {}, {} {}, {} params, {} missing, registers {}",
-        info.init_byte,
-        info.part_number.as_deref().unwrap_or("?"),
-        info.vehicle,
-        if info.engine.is_empty() {
-            "(engine not recognized)"
-        } else {
-            info.engine
-        },
-        info.params.len(),
-        info.missing.len(),
-        if info.from_cache { "from cache" } else { "checked" },
-    ));
+    crate::applog::event(
+        "connected",
+        serde_json::json!({
+            "init": format!("{:02X}", info.init_byte),
+            "partNumber": info.part_number.as_deref().unwrap_or("?"),
+            "vehicle": info.vehicle,
+            "engine": info.engine,
+            "recognized": info.recognized,
+            "params": info.params.len(),
+            "missing": info.missing.len(),
+            "registersFromCache": info.from_cache,
+        }),
+    );
     *conn = Conn::Ready(Box::new(Session {
         ecu,
         profile,
@@ -583,10 +585,7 @@ pub async fn start_live(
             }
         }
     }
-    crate::applog::write(&format!(
-        "live data started, recording: {}",
-        file.as_deref().unwrap_or("no")
-    ));
+    crate::applog::event("liveStart", serde_json::json!({ "recording": file }));
     *conn = spawn_live(app, session, Arc::clone(&state.rec));
     Ok(file)
 }
@@ -596,7 +595,11 @@ pub async fn start_live(
 pub async fn stop_live_data(state: State<'_, AppState>) -> CmdResult<Option<String>> {
     let mut conn = lock(&state.conn)?;
     stop_thread(&mut conn);
-    Ok(finish_recording(&state.rec))
+    let file = finish_recording(&state.rec);
+    if file.is_none() {
+        crate::applog::event("liveStop", serde_json::json!({}));
+    }
+    Ok(file)
 }
 
 #[tauri::command]
@@ -661,7 +664,7 @@ pub async fn disconnect(state: State<'_, AppState>) -> CmdResult<Option<String>>
     let mut conn = lock(&state.conn)?;
     stop_thread(&mut conn);
     let file = finish_recording(&state.rec);
-    crate::applog::write("disconnect");
+    crate::applog::event("disconnect", serde_json::json!({}));
     if let Conn::Ready(session) = &mut *conn {
         let _ = session.ecu.stop();
     }
@@ -735,11 +738,11 @@ fn clear_in(app: &AppHandle, state: &AppState, session: &mut Session) -> CmdResu
     });
     // Nothing is cleared unless the codes were saved first.
     files::append_check(app, &saved)?;
-    let labels = |c: &[consult::codes::FaultCode]| c.iter().map(|c| c.label()).collect::<Vec<_>>().join(", ");
-    crate::applog::write(&format!("clearing codes: {}", labels(&before)));
+    let list = |c: &[consult::codes::FaultCode]| c.iter().map(|c| c.label()).collect::<Vec<_>>();
+    crate::applog::event("clearCodes", serde_json::json!({ "before": list(&before) }));
     session.ecu.clear_fault_codes()?;
     let after = session.ecu.fault_codes()?;
-    crate::applog::write(&format!("codes after clearing: {}", labels(&after)));
+    crate::applog::event("codesCleared", serde_json::json!({ "after": list(&after) }));
     note(state, "codes after clearing", &after);
     let _ = files::append_check(
         app,

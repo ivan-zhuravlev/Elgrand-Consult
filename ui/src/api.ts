@@ -32,6 +32,13 @@ export interface Reference {
   page: number;
 }
 
+/// One program log event: `at` (local time with offset), `kind` and fields that depend on the kind.
+export interface LogEvent {
+  at: string;
+  kind: string;
+  [field: string]: unknown;
+}
+
 export interface ParamInfo {
   id: string;
   unit: string;
@@ -175,7 +182,13 @@ export interface Backend {
   loadRecording(file: string): Promise<LoadedRecording>;
   renameRecording(file: string, title: string): Promise<string>;
   exportCsv(file: string): Promise<string>;
-  openFolder(which: "recordings" | "traces" | "bundles"): Promise<void>;
+  openFolder(which: "recordings" | "traces" | "bundles" | "home"): Promise<void>;
+  /// The program log as events, oldest first.
+  readAppLog(): Promise<LogEvent[]>;
+  /// Language of the readable program log file.
+  setLogLang(lang: string): Promise<void>;
+  /// Saves the log table (CSV text) next to the program log; returns the file name.
+  saveLogTable(csv: string): Promise<string>;
   /// Packs all the app's files into one zip for the developer; returns its name.
   exportBundle(): Promise<string>;
   /// A line for the program log.
@@ -205,6 +218,9 @@ const tauriBackend: Backend = {
   openFolder: (which) => invoke("open_folder", { which }),
   exportBundle: () => invoke("export_bundle"),
   appLog: (line) => invoke("app_log", { line }),
+  readAppLog: () => invoke("read_app_log"),
+  setLogLang: (lang) => invoke("set_log_lang", { lang }),
+  saveLogTable: (csv) => invoke("save_log_table", { csv }),
   saveCheck: (check, summary, data) => invoke("save_check", { check, summary, data }),
   getMeta: (file) => invoke("get_meta", { file }),
   setMeta: (file, meta) => invoke("set_meta", { file, meta }),
