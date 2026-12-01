@@ -182,6 +182,12 @@ export const ja: Dict = {
   missingTitle: "ECU が応答しない項目",
   waiting: "「開始」を押すとデータを受信します",
   bit: "ビット",
+  bundle: {
+    button: "開発者向けにファイルをまとめる",
+    working: "作成中…",
+    hint: "記録、通信ログ、点検結果、プログラムログを1つの zip にまとめます。どこにも送信されず、フォルダにファイルが作られるだけです。",
+    done: (name: string) => `完了：「${name}」`,
+  },
   clear: {
     button: "コードを消去…",
     ask: (codes: string) => `ECU のメモリからコード ${codes} を消去しますか？`,

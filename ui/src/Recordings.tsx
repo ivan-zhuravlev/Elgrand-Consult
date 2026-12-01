@@ -41,6 +41,8 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
   const [renaming, setRenaming] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [meta, setMeta] = useState<RecordingMeta>({});
+  const [bundling, setBundling] = useState(false);
+  const [bundle, setBundle] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [cmpMeta, setCmpMeta] = useState<RecordingMeta>({});
   const [cmpFile, setCmpFile] = useState("");
@@ -223,6 +225,34 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
         <button className="link small" onClick={() => void backend.openFolder("traces")} disabled={!inTauri}>
           {t.openTraces}
         </button>
+        <div className="bundle">
+          <button
+            className="secondary small"
+            disabled={bundling}
+            onClick={async () => {
+              setBundling(true);
+              setBundle(null);
+              try {
+                setBundle(await backend.exportBundle());
+              } catch (e) {
+                onError(asUiError(e));
+              } finally {
+                setBundling(false);
+              }
+            }}
+          >
+            {bundling ? t.bundle.working : t.bundle.button}
+          </button>
+          {bundle && (
+            <p className="fine">
+              {t.bundle.done(bundle)}{" "}
+              <button className="link" onClick={() => void backend.openFolder("bundles")} disabled={!inTauri}>
+                {t.openFolder}
+              </button>
+            </p>
+          )}
+          {!bundle && <p className="fine">{t.bundle.hint}</p>}
+        </div>
       </aside>
 
       <section className="rec-view">

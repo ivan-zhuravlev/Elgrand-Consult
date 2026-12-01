@@ -175,7 +175,11 @@ export interface Backend {
   loadRecording(file: string): Promise<LoadedRecording>;
   renameRecording(file: string, title: string): Promise<string>;
   exportCsv(file: string): Promise<string>;
-  openFolder(which: "recordings" | "traces"): Promise<void>;
+  openFolder(which: "recordings" | "traces" | "bundles"): Promise<void>;
+  /// Packs all the app's files into one zip for the developer; returns its name.
+  exportBundle(): Promise<string>;
+  /// A line for the program log.
+  appLog(line: string): Promise<void>;
   saveCheck(check: string, summary: string, data: unknown): Promise<void>;
   getMeta(file: string): Promise<RecordingMeta>;
   setMeta(file: string, meta: RecordingMeta): Promise<void>;
@@ -199,6 +203,8 @@ const tauriBackend: Backend = {
   renameRecording: (file, title) => invoke("rename_recording", { file, title }),
   exportCsv: (file) => invoke("export_csv", { file }),
   openFolder: (which) => invoke("open_folder", { which }),
+  exportBundle: () => invoke("export_bundle"),
+  appLog: (line) => invoke("app_log", { line }),
   saveCheck: (check, summary, data) => invoke("save_check", { check, summary, data }),
   getMeta: (file) => invoke("get_meta", { file }),
   setMeta: (file, meta) => invoke("set_meta", { file, meta }),

@@ -2009,3 +2009,13 @@ table.pins td.num {
   border-color: var(--red);
   filter: brightness(0.9);
 }
+
+.bundle {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.bundle .fine {
+  margin: 6px 0 0;
+}

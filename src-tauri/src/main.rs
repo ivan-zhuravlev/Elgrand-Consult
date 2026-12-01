@@ -1,6 +1,7 @@
 // No console window in release builds on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod applog;
 mod files;
 mod links;
 mod session;
@@ -9,6 +10,12 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(session::AppState::default())
+        .setup(|app| {
+            if let Ok(dir) = files::app_dir(app.handle(), "") {
+                applog::init(dir);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             session::list_ports,
             session::connect,
@@ -25,6 +32,8 @@ fn main() {
             files::export_csv,
             files::open_folder,
             session::clear_codes,
+            applog::app_log,
+            files::export_bundle,
             files::get_meta,
             files::set_meta,
         ])

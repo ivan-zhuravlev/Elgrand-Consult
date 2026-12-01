@@ -69,7 +69,9 @@ log (Advanced → exchange log) — that is how its specs can be added.
 `Documents\Elgrand Consult\`:
 - `Записи\` — recordings (`2026-11-30 17-48 Elgrand E50.ecrec`), CSV next to them;
 - `Проверки.jsonl` — check results;
-- `Журналы обмена\` — exchange logs, if enabled under Advanced.
+- `Журналы обмена\` — exchange logs, if enabled under Advanced;
+- `журнал программы.txt` — the program log: errors, connections, recordings, code clearing, crashes, with times;
+- `Для разработчика\` — zips made with "Pack files for the developer" (Recordings page).
 
 ## Safety
 
@@ -90,7 +92,9 @@ log (Advanced → exchange log) — that is how its specs can be added.
 | "Communication glitch" or "answer corrupted" | Reconnect. If it repeats — enable the exchange log under Advanced and send the file |
 | Windows blocks the app | More info → Run anyway |
 
-Bugs and wishes: [Issues](https://github.com/ivan-zhuravlev/Elgrand-Consult/issues).
+If something went wrong: Recordings → **"Pack files for the developer"**, and attach the zip to a
+message in [Issues](https://github.com/ivan-zhuravlev/Elgrand-Consult/issues). It holds the
+recordings, logs, checks and the program log; the program itself never sends anything.
 
 ## Where the data comes from
 

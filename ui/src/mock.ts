@@ -253,6 +253,11 @@ export const mockBackend: Backend = {
     return file.replace(/\.ecrec$/, ".csv");
   },
   async openFolder() {},
+  async exportBundle() {
+    await sleep(500);
+    return "Elgrand Consult 0.13.1 2026-12-01 15-04.zip";
+  },
+  async appLog() {},
   async saveCheck(check, summary, data) {
     checks.unshift({ at: new Date().toISOString(), check, summary, recording: null, data: data as Record<string, unknown> });
   },

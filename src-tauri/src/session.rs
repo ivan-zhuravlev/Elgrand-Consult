@@ -80,18 +80,22 @@ pub struct UiError {
 
 impl From<consult::Error> for UiError {
     fn from(e: consult::Error) -> Self {
-        UiError {
+        let error = UiError {
             kind: e.kind(),
             message: e.to_string(),
-        }
+        };
+        crate::applog::write(&format!("error {}: {}", error.kind, error.message));
+        error
     }
 }
 
 pub fn ui_error(kind: &'static str, message: impl Into<String>) -> UiError {
-    UiError {
+    let error = UiError {
         kind,
         message: message.into(),
-    }
+    };
+    crate::applog::write(&format!("error {}: {}", error.kind, error.message));
+    error
 }
 
 pub type CmdResult<T> = Result<T, UiError>;
@@ -193,6 +197,12 @@ fn stop_thread(conn: &mut Conn) -> bool {
 fn finish_recording(rec: &SharedRecorder) -> Option<String> {
     let r = rec.lock().ok()?.take()?;
     let _ = r.writer.end(r.start.elapsed(), r.dropped);
+    crate::applog::write(&format!(
+        "recording saved: {} ({:.0} s, {} dropped frames)",
+        r.file,
+        r.start.elapsed().as_secs_f64(),
+        r.dropped
+    ));
     Some(r.file)
 }
 
@@ -272,6 +282,10 @@ pub async fn connect(
     vg33e_parts: Option<Vec<String>>,
 ) -> CmdResult<ConnectInfo> {
     let at = unit.as_deref() == Some("at");
+    crate::applog::write(&format!(
+        "connect: {source}, unit {}, full check {full_check}, exchange log {trace}",
+        if at { "A/T" } else { "engine" }
+    ));
     let mut conn = lock(&state.conn)?;
     stop_thread(&mut conn);
     finish_recording(&state.rec);
@@ -388,6 +402,20 @@ pub async fn connect(
         from_cache,
         trace_file,
     };
+    crate::applog::write(&format!(
+        "connected: init {:02X}, part number {}, {} {}, {} params, {} missing, registers {}",
+        info.init_byte,
+        info.part_number.as_deref().unwrap_or("?"),
+        info.vehicle,
+        if info.engine.is_empty() {
+            "(engine not recognized)"
+        } else {
+            info.engine
+        },
+        info.params.len(),
+        info.missing.len(),
+        if info.from_cache { "from cache" } else { "checked" },
+    ));
     *conn = Conn::Ready(Box::new(Session {
         ecu,
         profile,
@@ -534,6 +562,10 @@ pub async fn start_live(
             }
         }
     }
+    crate::applog::write(&format!(
+        "live data started, recording: {}",
+        file.as_deref().unwrap_or("no")
+    ));
     *conn = spawn_live(app, session, Arc::clone(&state.rec));
     Ok(file)
 }
@@ -608,6 +640,7 @@ pub async fn disconnect(state: State<'_, AppState>) -> CmdResult<Option<String>>
     let mut conn = lock(&state.conn)?;
     stop_thread(&mut conn);
     let file = finish_recording(&state.rec);
+    crate::applog::write("disconnect");
     if let Conn::Ready(session) = &mut *conn {
         let _ = session.ecu.stop();
     }
@@ -681,8 +714,11 @@ fn clear_in(app: &AppHandle, state: &AppState, session: &mut Session) -> CmdResu
     });
     // Nothing is cleared unless the codes were saved first.
     files::append_check(app, &saved)?;
+    let labels = |c: &[consult::codes::FaultCode]| c.iter().map(|c| c.label()).collect::<Vec<_>>().join(", ");
+    crate::applog::write(&format!("clearing codes: {}", labels(&before)));
     session.ecu.clear_fault_codes()?;
     let after = session.ecu.fault_codes()?;
+    crate::applog::write(&format!("codes after clearing: {}", labels(&after)));
     note(state, "codes after clearing", &after);
     let _ = files::append_check(
         app,

@@ -183,6 +183,12 @@ const ru = {
   missingTitle: "ЭБУ не отвечает на",
   waiting: "Нажмите «Старт», чтобы получать данные",
   bit: "бит",
+  bundle: {
+    button: "Собрать архив для разработчика",
+    working: "Собираю…",
+    hint: "Записи, журналы обмена, проверки и журнал программы — в один zip. В интернет ничего не отправляется: файл просто появится в папке.",
+    done: (name: string) => `Готово: «${name}».`,
+  },
   clear: {
     button: "Стереть коды…",
     ask: (codes: string) => `Стереть коды ${codes} из памяти блока?`,
@@ -470,6 +476,12 @@ const en: Dict = {
   missingTitle: "The ECU does not answer",
   waiting: "Press Start to receive data",
   bit: "bit",
+  bundle: {
+    button: "Pack files for the developer",
+    working: "Packing…",
+    hint: "Recordings, exchange logs, checks and the program log in one zip. Nothing is sent anywhere: the file just appears in the folder.",
+    done: (name: string) => `Done: "${name}".`,
+  },
   clear: {
     button: "Clear codes…",
     ask: (codes: string) => `Clear codes ${codes} from the ECU memory?`,
