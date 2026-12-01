@@ -39,8 +39,11 @@ fn falls_back_to_ed() {
 fn silent_ecu_is_no_answer() {
     let mut sim = SimEcu::e50();
     sim.config.init_byte = 0x00;
-    let err = Ecu::new(sim).connect().expect_err("must fail");
+    let mut ecu = Ecu::new(sim);
+    let err = ecu.connect().expect_err("must fail");
     assert!(matches!(err, Error::NoAnswer), "{err}");
+    // Silence is recorded as silence.
+    assert!(ecu.init_heard().is_empty());
 }
 
 #[test]

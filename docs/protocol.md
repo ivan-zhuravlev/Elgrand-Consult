@@ -150,7 +150,7 @@ Source: [PLMS] A/T table; [MAN] p. 192 shows the E50 A/T ECU wired to the Consul
 
 | Item | Value | Status |
 |---|---|---|
-| Init | `FF FF EA`, answer `15` | [PLMS]; not yet tried on the E50 |
+| Init | `FF FF EA`, answer `15` | [PLMS]; car, 2026-12-01: **no answer** (twice, engine ECU on the same cable answered `EF` just before). Whether any bytes came back was not logged |
 | Fault codes | `D1`, same framing as the engine | [PLMS]; **meaning of the code bytes unknown** — shown raw |
 | Part number | not asked (the PLMS entry is garbled) | — |
 | Live data | `5A rr` + `F0`, as for the engine | assumed from the engine; to confirm |
@@ -185,4 +185,4 @@ order ([MAN] p. 195), listed in the app's Reference page.
 | Does `C1` reset anything else? | Car, 2026-12-01: self-learning (registers 1C, 1D) unchanged across the clear (94 / 102); registers 3B–47 became `55`. |
 | Vehicle speed formula (register 0B) | Compare with GPS or the speedometer while driving. |
 | E50 reference values | Done for idle speed, timing, MAF, TPS, O2 from [MAN] — `docs/e50-reference.md`. |
-| A/T ECU over Consult (§9) | Connect with unit = A/T at the car: does it answer `EA`? Record codes raw and compare with the POWER-lamp result. |
+| A/T ECU over Consult (§9) | `EA` got no answer (2026-12-01). Next: try again with the exchange log on (0.13.3+ also logs what came back) — silence vs. other bytes. [MAN] p. 192 lists a CLK line for the A/T ECU; if it needs the Consult clock, an async USB cable may not be enough. |

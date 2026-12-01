@@ -58,6 +58,8 @@ pub struct Ecu<L: Link> {
     timing: Timing,
     init_byte: Option<u8>,
     dropped_frames: u64,
+    /// Bytes that came back during the last failed init (at most 32), for diagnosing "no answer".
+    init_heard: Vec<u8>,
 }
 
 impl<L: Link> Ecu<L> {
@@ -71,6 +73,7 @@ impl<L: Link> Ecu<L> {
             timing,
             init_byte: None,
             dropped_frames: 0,
+            init_heard: Vec::new(),
         }
     }
 
@@ -111,6 +114,7 @@ impl<L: Link> Ecu<L> {
         // A previous session may have left the ECU streaming.
         self.link.write(&[cmd::STOP])?;
         self.settle()?;
+        self.init_heard.clear();
         for unit in order {
             if self.init(unit)? {
                 self.init_byte = Some(unit);
@@ -131,7 +135,11 @@ impl<L: Link> Ecu<L> {
                         self.settle()?;
                         return Ok(true);
                     }
-                    Some(_) => continue,
+                    Some(b) => {
+                        if self.init_heard.len() < 32 {
+                            self.init_heard.push(b);
+                        }
+                    }
                     None => break,
                 }
             }
@@ -238,6 +246,12 @@ impl<L: Link> Ecu<L> {
         Ok(FaultCode::from_frame(
             &self.single(cmd::FAULT_CODES, "the fault code request")?,
         ))
+    }
+
+    /// What came back during the last init that got no answer: empty means silence; other bytes
+    /// point to a wrong unit byte, speed or wiring.
+    pub fn init_heard(&self) -> &[u8] {
+        &self.init_heard
     }
 
     /// Clears the stored fault codes: `C1`, `F0`, then `30` ([NTE] gives no answer format, so

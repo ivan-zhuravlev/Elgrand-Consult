@@ -320,10 +320,31 @@ pub async fn connect(
 
     let mut ecu = Ecu::new(link);
     progress("init", 0, 1);
-    let init_byte = if at {
-        ecu.connect_unit(&[consult::ecu::cmd::INIT_AT])?
+    let init = if at {
+        ecu.connect_unit(&[consult::ecu::cmd::INIT_AT])
     } else {
-        ecu.connect()?
+        ecu.connect()
+    };
+    let init_byte = match init {
+        Ok(b) => b,
+        Err(e) => {
+            // Silence and a wrong reply need different fixes, so record which it was.
+            let heard = ecu.init_heard();
+            crate::applog::write(&if heard.is_empty() {
+                "init: no bytes came back".to_string()
+            } else {
+                format!(
+                    "init: {} byte(s) came back, but not the expected answer: {}",
+                    heard.len(),
+                    heard
+                        .iter()
+                        .map(|b| format!("{b:02X}"))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )
+            });
+            return Err(e.into());
+        }
     };
     // The A/T ECU's part number command is not documented reliably, so it is not asked.
     let part = if at {
