@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use chrono::Local;
 use consult::ecu::MAX_REGISTERS;
@@ -35,6 +35,8 @@ struct Session {
     part_number: Option<String>,
     part_hex: Option<String>,
     init_byte: u8,
+    /// The A/T unit (its init byte differs).
+    at: bool,
 }
 
 enum Conn {
@@ -53,6 +55,9 @@ struct Recorder {
     start: Instant,
     file: String,
     dropped: u64,
+    path: PathBuf,
+    /// Codes read during the recording, for the search in Recordings.
+    codes_seen: BTreeSet<String>,
 }
 
 type SharedRecorder = Arc<Mutex<Option<Recorder>>>;
@@ -203,6 +208,7 @@ fn stop_thread(conn: &mut Conn) -> bool {
 fn finish_recording(rec: &SharedRecorder) -> Option<String> {
     let r = rec.lock().ok()?.take()?;
     let _ = r.writer.end(r.start.elapsed(), r.dropped);
+    files::store_codes_seen(&r.path, r.codes_seen.into_iter().collect());
     crate::applog::event(
         "recordingSaved",
         serde_json::json!({ "file": r.file, "seconds": r.start.elapsed().as_secs_f64().round(), "dropped": r.dropped }),
@@ -448,6 +454,7 @@ pub async fn connect(
         part_number,
         part_hex: part.as_ref().map(|p| p.hex()),
         init_byte,
+        at,
     }));
     Ok(info)
 }
@@ -513,9 +520,97 @@ fn open_recorder(app: &AppHandle, s: &Session, plan: &Plan) -> CmdResult<Recorde
     Ok(Recorder {
         writer,
         start: Instant::now(),
+        path: dir.join(&file),
         file,
         dropped: 0,
+        codes_seen: BTreeSet::new(),
     })
+}
+
+/// How long the app keeps trying to get a lost link back before it ends live data.
+const RESTORE_FOR: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LinkEvent {
+    /// "lost", "restored" or "gaveUp".
+    state: &'static str,
+    error: Option<UiError>,
+    /// Seconds without a link, once restored.
+    seconds: Option<f64>,
+}
+
+/// Puts a system mark into the recording in progress, if any.
+fn system_mark(rec: &SharedRecorder, text: &str) {
+    if let Ok(mut guard) = rec.lock() {
+        if let Some(r) = guard.as_mut() {
+            let _ = r.writer.mark(r.start.elapsed(), text);
+        }
+    }
+}
+
+/// Errors after which the same unit is probably still there: a loose contact, a cable pulled for a
+/// moment, a burst of noise. Anything else ends live data as before.
+fn link_error_kind(kind: &str) -> bool {
+    matches!(kind, "timeout" | "io" | "echo" | "integrity" | "no-answer")
+}
+
+/// Waits for the unit to answer again: init on the open port, and if the port itself is gone
+/// (USB pulled out), opens it again. The part number must match, so another unit is never
+/// taken for this one. Returns false if time ran out or the user stopped live data.
+fn restore_link(session: &mut Session, stop: &AtomicBool, limit: Duration) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < limit {
+        for _ in 0..10 {
+            if stop.load(Ordering::Relaxed) {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let attempt = |ecu: &mut Ecu<BoxLink>, at: bool| {
+            if at {
+                ecu.connect_unit(&[consult::ecu::cmd::INIT_AT])
+            } else {
+                ecu.connect()
+            }
+        };
+        // A unit that only lost a few bytes is still initialised and answers commands, not init:
+        // ask for the part number first (engine unit), then fall back to a fresh init.
+        if !session.at {
+            // A garbled answer here (frames still on the wire) just leads to the init below.
+            if session
+                .ecu
+                .part_number()
+                .is_ok_and(|pn| pn.text() == session.part_number)
+            {
+                return true;
+            }
+        }
+        let mut result = attempt(&mut session.ecu, session.at);
+        if matches!(&result, Err(e) if e.kind() == "io") && !session.simulated {
+            // The exchange log, if it was on, stops here: the new port is opened without it.
+            match SerialLink::open(&session.source) {
+                Ok(link) => {
+                    session.ecu = Ecu::new(Box::new(link));
+                    result = attempt(&mut session.ecu, session.at);
+                }
+                Err(_) => continue,
+            }
+        }
+        if result.is_err() {
+            continue;
+        }
+        if !session.at {
+            match session.ecu.part_number() {
+                Ok(pn) if pn.text() == session.part_number => {}
+                // Another unit answered: do not mix its data into this recording.
+                Ok(_) => return false,
+                Err(_) => continue,
+            }
+        }
+        return true;
+    }
+    false
 }
 
 fn spawn_live(app: AppHandle, mut session: Box<Session>, rec: SharedRecorder) -> Conn {
@@ -523,35 +618,83 @@ fn spawn_live(app: AppHandle, mut session: Box<Session>, rec: SharedRecorder) ->
     let stop_flag = Arc::clone(&stop);
     let join = std::thread::spawn(move || {
         let plan = Plan::new(&session.params, session.profile.fast);
-        let result = live::run(&mut session.ecu, &plan, Pace::default(), |s| {
-            if let Ok(mut guard) = rec.lock() {
-                if let Some(r) = guard.as_mut() {
-                    let ids: Vec<String> = s.values.iter().map(|(id, _)| id.clone()).collect();
-                    if let Some(l) = r.writer.list_index(&ids) {
-                        let _ = r.writer.frame(r.start.elapsed(), l, &s.frame);
+        loop {
+            let result = live::run(&mut session.ecu, &plan, Pace::default(), |s| {
+                if let Ok(mut guard) = rec.lock() {
+                    if let Some(r) = guard.as_mut() {
+                        let ids: Vec<String> = s.values.iter().map(|(id, _)| id.clone()).collect();
+                        if let Some(l) = r.writer.list_index(&ids) {
+                            let _ = r.writer.frame(r.start.elapsed(), l, &s.frame);
+                        }
+                        r.dropped = s.dropped;
                     }
-                    r.dropped = s.dropped;
                 }
+                let _ = app.emit(
+                    "sample",
+                    SampleEvent {
+                        at_ms: u64::try_from(s.at.as_millis()).unwrap_or(u64::MAX),
+                        values: s.values.iter().cloned().collect(),
+                        dropped: s.dropped,
+                    },
+                );
+                !stop_flag.load(Ordering::Relaxed)
+            });
+            let Err(e) = result else { break };
+            if stop_flag.load(Ordering::Relaxed) {
+                break;
             }
-            let _ = app.emit(
-                "sample",
-                SampleEvent {
-                    at_ms: u64::try_from(s.at.as_millis()).unwrap_or(u64::MAX),
-                    values: s.values.iter().cloned().collect(),
-                    dropped: s.dropped,
-                },
-            );
-            !stop_flag.load(Ordering::Relaxed)
-        });
-        if let Err(e) = result {
+            let error: UiError = e.into();
+            if link_error_kind(error.kind) {
+                let lost = Instant::now();
+                system_mark(&rec, "link lost");
+                crate::applog::event("linkLost", serde_json::json!({ "code": error.kind }));
+                let _ = app.emit(
+                    "link",
+                    LinkEvent {
+                        state: "lost",
+                        error: Some(error.clone()),
+                        seconds: None,
+                    },
+                );
+                if restore_link(&mut session, &stop_flag, RESTORE_FOR) {
+                    let seconds = (lost.elapsed().as_secs_f64() * 10.0).round() / 10.0;
+                    system_mark(&rec, "link restored");
+                    crate::applog::event("linkRestored", serde_json::json!({ "seconds": seconds }));
+                    let _ = app.emit(
+                        "link",
+                        LinkEvent {
+                            state: "restored",
+                            error: None,
+                            seconds: Some(seconds),
+                        },
+                    );
+                    continue;
+                }
+                if stop_flag.load(Ordering::Relaxed) {
+                    break;
+                }
+                crate::applog::event(
+                    "linkGaveUp",
+                    serde_json::json!({ "seconds": RESTORE_FOR.as_secs() }),
+                );
+                let _ = app.emit(
+                    "link",
+                    LinkEvent {
+                        state: "gaveUp",
+                        error: None,
+                        seconds: None,
+                    },
+                );
+            }
             let file = finish_recording(&rec);
             let _ = app.emit(
                 "live-ended",
                 LiveEnded {
-                    error: Some(e.into()),
+                    error: Some(error),
                     file,
                 },
             );
+            break;
         }
         session
     });
@@ -602,6 +745,11 @@ pub async fn stop_live_data(state: State<'_, AppState>) -> CmdResult<Option<Stri
     Ok(file)
 }
 
+/// The file being recorded now, if any: it must not be deleted or trimmed under the writer.
+pub fn recording_now(state: &AppState) -> Option<String> {
+    state.rec.lock().ok()?.as_ref().map(|r| r.file.clone())
+}
+
 #[tauri::command]
 pub async fn add_mark(state: State<'_, AppState>, text: String) -> CmdResult<u64> {
     let mut guard = lock(&state.rec)?;
@@ -642,6 +790,7 @@ pub async fn read_codes(app: AppHandle, state: State<'_, AppState>) -> CmdResult
                 })
                 .collect();
             let _ = r.writer.codes(r.start.elapsed(), recs);
+            r.codes_seen.extend(codes.iter().map(|c| c.label()));
         }
     }
     if was_live {
@@ -724,6 +873,7 @@ fn clear_in(app: &AppHandle, state: &AppState, session: &mut Session) -> CmdResu
                     })
                     .collect();
                 let _ = r.writer.codes(r.start.elapsed(), recs);
+                r.codes_seen.extend(codes.iter().map(|c| c.label()));
                 let _ = r.writer.mark(r.start.elapsed(), text);
             }
         }
@@ -783,4 +933,68 @@ pub async fn save_check(
         "data": data,
     });
     files::append_check(&app, &line)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session(part_number: Option<&str>) -> Session {
+        let profile = consult::profile::elgrand_e50();
+        let mut ecu: Ecu<BoxLink> = Ecu::new(Box::new(DemoLink::new(None)));
+        let init_byte = ecu.connect().expect("demo unit answers");
+        Session {
+            ecu,
+            params: profile.params.clone(),
+            profile,
+            source: SIMULATOR.into(),
+            simulated: true,
+            part_number: part_number.map(str::to_owned),
+            part_hex: None,
+            init_byte,
+            at: false,
+        }
+    }
+
+    #[test]
+    fn link_comes_back_to_the_same_unit() {
+        let demo_pn = {
+            let mut s = session(None);
+            s.ecu.part_number().expect("part number").text()
+        };
+        let mut s = session(demo_pn.as_deref());
+        assert!(restore_link(
+            &mut s,
+            &AtomicBool::new(false),
+            Duration::from_secs(5)
+        ));
+    }
+
+    #[test]
+    fn another_unit_is_not_taken_for_this_one() {
+        let mut s = session(Some("23710-00000"));
+        assert!(!restore_link(
+            &mut s,
+            &AtomicBool::new(false),
+            Duration::from_secs(3)
+        ));
+    }
+
+    #[test]
+    fn stopping_ends_the_wait() {
+        let mut s = session(None);
+        assert!(!restore_link(
+            &mut s,
+            &AtomicBool::new(true),
+            Duration::from_secs(5)
+        ));
+    }
+
+    #[test]
+    fn only_link_errors_are_retried() {
+        for kind in ["timeout", "io", "echo", "integrity", "no-answer"] {
+            assert!(link_error_kind(kind), "{kind}");
+        }
+        assert!(!link_error_kind("unsupported"));
+    }
 }

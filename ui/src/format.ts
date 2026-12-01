@@ -1,4 +1,6 @@
 const DECIMALS: Record<string, number> = {
+  inj_duty_b1: 1,
+  inj_duty_b2: 1,
   maf_b1: 2,
   maf_b2: 2,
   o2_b1: 2,

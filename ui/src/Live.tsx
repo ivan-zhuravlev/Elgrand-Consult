@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { bitsOf, clock, formatValue } from "./format";
 import { paramName, type Dict } from "./i18n";
 import { lastWindow, o2Swings, verdict } from "./norms";
+import { alarmState, parseLimit, setAlarm, setAlarmSound, useAlarms, type Alarm } from "./alarms";
 
 export interface Series {
   t: number[];
@@ -27,6 +28,7 @@ interface Props {
   onMark(text: string): void;
   onStart(): void;
   onStop(): void;
+  onDrive?(): void;
 }
 
 const WINDOW_MS = 30_000;
@@ -185,8 +187,75 @@ interface NormCtx {
   now: number;
 }
 
+export function BellIcon({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" className={on ? "bell on" : "bell"} aria-hidden="true">
+      <path d="M4 11.5 V7.5 A4 4 0 0 1 12 7.5 V11.5 L13.2 12.6 H2.8 Z" />
+      <path d="M6.6 14 A1.5 1.5 0 0 0 9.4 14" />
+    </svg>
+  );
+}
+
+/// The user's own threshold for one parameter; shown over the tile.
+function AlarmEditor({ t, name, unit, alarm, onClose }: { t: Dict; name: string; unit: string; alarm?: Alarm; onClose(): void }) {
+  const [lo, setLo] = useState(alarm?.min?.toString() ?? "");
+  const [hi, setHi] = useState(alarm?.max?.toString() ?? "");
+  const min = parseLimit(lo);
+  const max = parseLimit(hi);
+  const valid = min !== undefined && max !== undefined && (min === null || max === null || min < max);
+  return (
+    <form
+      className="alarm-editor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!valid) return;
+        setAlarm(name, { min: min ?? null, max: max ?? null });
+        onClose();
+      }}
+    >
+      <b>{t.alarm.title}</b>
+      <label>
+        <span>{t.alarm.below}</span>
+        <input value={lo} inputMode="decimal" onChange={(e) => setLo(e.target.value)} autoFocus />
+        <small>{unit}</small>
+      </label>
+      <label>
+        <span>{t.alarm.above}</span>
+        <input value={hi} inputMode="decimal" onChange={(e) => setHi(e.target.value)} />
+        <small>{unit}</small>
+      </label>
+      {!valid && <p className="fine unverified">{t.alarm.invalid}</p>}
+      <p className="fine">{t.alarm.hint}</p>
+      <div className="alarm-buttons">
+        <button className="primary small" type="submit" disabled={!valid}>
+          {t.alarm.save}
+        </button>
+        {alarm && (
+          <button
+            className="secondary small"
+            type="button"
+            onClick={() => {
+              setAlarm(name, null);
+              onClose();
+            }}
+          >
+            {t.alarm.remove}
+          </button>
+        )}
+        <button className="link" type="button" onClick={onClose}>
+          {t.alarm.cancel}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?: number; series?: Series; now: number; ctx: NormCtx }) {
   const isBits = p.unit === "bits";
+  const { alarms } = useAlarms();
+  const alarm = alarms[p.id];
+  const alarmed = alarmState(alarm, value);
+  const [editing, setEditing] = useState(false);
   const unit = t.units[p.unit] ?? p.unit;
   const isRpm = p.id === "rpm";
   const [view, setView] = useState<"chart" | "tacho">(() => {
@@ -205,9 +274,20 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
     }
   };
   return (
-    <div className={`tile ${isBits ? "tile-bits" : ""}`}>
+    <div className={`tile ${isBits ? "tile-bits" : ""} ${alarmed ? "alarm" : ""}`}>
+      {editing && <AlarmEditor t={t} name={p.id} unit={unit} alarm={alarm} onClose={() => setEditing(false)} />}
       <div className="tile-head">
         <span className="tile-name">{paramName(t, p.id)}</span>
+        {!isBits && (
+          <button
+            className="bell-btn"
+            onClick={() => setEditing(true)}
+            title={alarm ? t.alarm.set(alarm.min, alarm.max, unit) : t.alarm.add}
+            aria-label={t.alarm.add}
+          >
+            <BellIcon on={!!alarm} />
+          </button>
+        )}
         {isRpm && (
           <span className="view-toggle">
             <button className={view === "chart" ? "on" : ""} onClick={() => pick("chart")} title={t.viewChart} aria-label={t.viewChart}>
@@ -251,6 +331,23 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
   );
 }
 
+/// Shown once the user has set at least one alarm.
+function SoundToggle({ t }: { t: Dict }) {
+  const { alarms, sound } = useAlarms();
+  if (Object.keys(alarms).length === 0) return null;
+  return (
+    <button
+      className={sound ? "sound-toggle on" : "sound-toggle"}
+      onClick={() => setAlarmSound(!sound)}
+      title={`${t.alarm.sound}: ${sound ? t.alarm.soundOn : t.alarm.soundOff}`}
+      aria-pressed={sound}
+    >
+      <BellIcon on={sound} />
+      {!sound && <i className="mute" />}
+    </button>
+  );
+}
+
 export interface LiveBarProps {
   t: Dict;
   live: boolean;
@@ -261,6 +358,7 @@ export interface LiveBarProps {
   recordingFile: string | null;
   record: boolean;
   legend?: boolean;
+  onDrive?(): void;
   onRecordChange(on: boolean): void;
   onMark(text: string): void;
   onStart(): void;
@@ -310,6 +408,12 @@ export function LiveBar(props: LiveBarProps) {
           <span className="rec-dot" title={props.recordingFile}>
             ● {t.recording}
           </span>
+        )}
+        <SoundToggle t={t} />
+        {props.onDrive && (
+          <button className="secondary small drive-open" onClick={props.onDrive} title={t.drive.openHint}>
+            {t.drive.open}
+          </button>
         )}
         <div className="stats">
           <span>

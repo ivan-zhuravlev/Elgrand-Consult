@@ -144,6 +144,20 @@ R-1, so lists are not rotated every frame:
 - then every other list gets 3 frames;
 - repeat.
 
+### 7a. Getting a lost link back (0.15.0)
+
+When streaming stops on a link error (timeout, port error, bad echo, two garbled frames), the app
+does not end live data at once. For up to 60 s, once a second, it:
+
+1. asks for the part number (`D0`) — a unit that only lost a few bytes is still initialised;
+2. if that fails, sends `30` and the init (`FF FF EF`), as when connecting; if the port itself is gone
+   (USB pulled out), opens it again first;
+3. accepts the link only if the part number is the one it had (another unit is never mixed in).
+
+Then streaming starts again into the same recording, with the marks `link lost` / `link restored`.
+Whether a unit that is still initialised answers a repeated init is **not documented**; the simulator
+does not, which is why step 1 comes first. Check at the car: pull the cable for 2–3 s while streaming.
+
 ## 9. Automatic transmission ECU
 
 Source: [PLMS] A/T table; [MAN] p. 192 shows the E50 A/T ECU wired to the Consult line (RX, CLK, TX).
@@ -183,6 +197,7 @@ order ([MAN] p. 195), listed in the app's Reference page.
 | Which O2 is which (09, 0A) | Car, 2026-12-01: both switch (0–0.9 V; at 2000 rpm 8 and 9 switches in 10 s), so the earlier "bank 2 flat" is gone. Sides: the manual names left (terminal 55, code 33) and right (terminal 29, code 53); PLMS calls 0A "RH" — **unconfirmed**: back-probe terminals 55 and 29 at warm idle and compare. |
 | Undocumented registers 3B, 3D–40, 43–47 | Probably self-diagnosis memory (see §6). Check: let a code be stored again and see whether they change from `55`. |
 | Does `C1` reset anything else? | Car, 2026-12-01: self-learning (registers 1C, 1D) unchanged across the clear (94 / 102); registers 3B–47 became `55`. |
+| Link restore after a pulled cable (§7a) | Car: pull the cable for 2–3 s during live data; the log page shows "link restored" and after how many seconds. |
 | Vehicle speed formula (register 0B) | Compare with GPS or the speedometer while driving. |
 | E50 reference values | Done for idle speed, timing, MAF, TPS, O2 from [MAN] — `docs/e50-reference.md`. |
 | A/T ECU over Consult (§9) | `EA` got no answer (2026-12-01). Next: try again with the exchange log on (0.13.3+ also logs what came back) — silence vs. other bytes. [MAN] p. 192 lists a CLK line for the A/T ECU; if it needs the Consult clock, an async USB cable may not be enough. |

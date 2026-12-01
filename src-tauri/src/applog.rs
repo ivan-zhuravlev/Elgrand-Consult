@@ -247,6 +247,7 @@ fn error_text(lang: Lang, code: &str) -> &'static str {
             "блок ответил с искажениями. Обычно помогает переподключиться; если повторяется — кабель"
         }
         (Lang::Ru, "files") => "не удалось прочитать или записать файл",
+        (Lang::Ru, "busy") => "эта запись сейчас пишется — сначала остановите её",
         (Lang::Ru, _) => "ошибка",
         (Lang::En, "no-answer") => {
             "the unit does not answer. Check: ignition on, cable pushed fully into the socket"
@@ -258,6 +259,7 @@ fn error_text(lang: Lang, code: &str) -> &'static str {
             "the unit's reply was garbled. Reconnecting usually helps; if it repeats, suspect the cable"
         }
         (Lang::En, "files") => "could not read or write a file",
+        (Lang::En, "busy") => "this recording is being written now — stop it first",
         (Lang::En, _) => "error",
         (Lang::Ja, "no-answer") => {
             "ユニットが応答しません。イグニッション ON とケーブルの差し込みを確認してください"
@@ -271,6 +273,7 @@ fn error_text(lang: Lang, code: &str) -> &'static str {
             "応答が乱れました。再接続で直ることが多く、繰り返す場合はケーブルを疑ってください"
         }
         (Lang::Ja, "files") => "ファイルの読み書きに失敗しました",
+        (Lang::Ja, "busy") => "この記録は書き込み中です。先に停止してください",
         (Lang::Ja, _) => "エラー",
     }
 }
@@ -419,6 +422,44 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
             En => "■ Live data stopped".into(),
             Ja => "■ データモニタ停止".into(),
         },
+        "linkLost" => match lang {
+            Ru => "⚠ Связь с блоком пропала — программа пробует восстановить её сама".into(),
+            En => "⚠ Lost the link to the unit — the program is trying to get it back".into(),
+            Ja => "⚠ ユニットとの通信が途切れました。自動で復旧を試みています".into(),
+        },
+        "linkRestored" => {
+            let secs = n(f, "seconds");
+            match lang {
+                Ru => format!("✓ Связь восстановлена через {secs} с, запись продолжается"),
+                En => format!("✓ Link restored after {secs} s, the recording goes on"),
+                Ja => format!("✓ {secs} 秒後に通信が復旧し、記録を続けています"),
+            }
+        }
+        "linkGaveUp" => {
+            let secs = n(f, "seconds");
+            match lang {
+                Ru => format!("✗ Связь не вернулась за {secs} с — живые данные остановлены, запись сохранена. Проверьте кабель и зажигание"),
+                En => format!("✗ The link did not come back within {secs} s — live data stopped, the recording is saved. Check the cable and the ignition"),
+                Ja => format!("✗ {secs} 秒以内に通信が復旧しませんでした。データモニタを停止し、記録は保存しました。ケーブルとイグニッションを確認してください"),
+            }
+        }
+        "recordingDeleted" => {
+            let file = s(f, "file").trim_end_matches(".ecrec");
+            match lang {
+                Ru => format!("Запись «{file}» перенесена в «Записи\\Удалённые»"),
+                En => format!("Recording “{file}” moved to “Записи\\Удалённые” (deleted)"),
+                Ja => format!("記録「{file}」を「Записи\\Удалённые」（削除済み）へ移動"),
+            }
+        }
+        "recordingTrimmed" => {
+            let file = s(f, "file").trim_end_matches(".ecrec");
+            let (a, b) = (n(f, "fromMs") / 1000.0, n(f, "toMs") / 1000.0);
+            match lang {
+                Ru => format!("Запись «{file}» обрезана: оставлено с {a:.0} по {b:.0} с, полная копия — в «Записи\\Удалённые»"),
+                En => format!("Recording “{file}” trimmed to {a:.0}–{b:.0} s; the full copy is in “Записи\\Удалённые”"),
+                Ja => format!("記録「{file}」をトリミング（{a:.0}〜{b:.0} 秒）。元の記録は「Записи\\Удалённые」にあります"),
+            }
+        }
         "disconnect" => match lang {
             Ru => "Отключение".into(),
             En => "Disconnected".into(),

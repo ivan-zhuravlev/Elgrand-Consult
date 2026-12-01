@@ -59,11 +59,15 @@ log (Advanced → exchange log) — that is how its specs can be added.
 | | |
 |---|---|
 | **Live data** | Engine speed, MAF, coolant, O2 sensors, throttle, injection, timing and more; charts (engine speed as a chart or a tachometer); reference values on each tile ("OK" / "out of range") |
-| **Charts** | The parameters you need, large — one to six charts — over the last 1, 5, 10 or 15 minutes, with marks; scroll back and zoom in |
+| **Charts** | The parameters you need, large — one to six charts — over the last 1, 5, 10 or 15 minutes, with marks; two parameters per chart; a reference recording as a grey line; injector duty (estimate) |
+| **Diagnostics in 10 minutes** | A step-by-step wizard: codes → warm-up → idle → 2000 rpm → automatic analysis against the manual; all in one recording with marks |
+| **Driving mode** | Four big numbers on a dark screen, marks on F1–F4 |
+| **Own alarms** | The bell on a tile: "warn me if above / below" — the tile blinks and a beep sounds |
+| **Link** | If the cable slips out, the app gets the link back by itself (up to a minute) and keeps the same recording |
 | **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages; clearing codes with confirmation, saved to the log first |
 | **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light (with a formula to convert to degrees), battery against a multimeter, compression |
-| **Recordings** | Every drive is saved automatically; marks on the way; your own note per recording; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
+| **Recordings** | Every drive is saved automatically; marks on the way; your own note per recording; search (title, date, note, codes); trimming and deleting; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
 | **Automatic analysis** | The app finds idle, 2000 rpm and driving in a recording and checks them against the specs; checks warm-up and the thermostat; you can mark your own segment |
 | **Report** | An A4 sheet with codes, checks, charts and notes — print or PDF for a workshop |
 | **Reference** | Service specs, self-diagnosis without a scanner (CHK–IGN jumper), all ECU terminals, codes for VG33E / QD32ETi / ABS; A/T, 4WD and ABS self-diagnosis by their lamps, clearing ABS codes |
@@ -77,7 +81,8 @@ log (Advanced → exchange log) — that is how its specs can be added.
 ## Where the files are
 
 `Documents\Elgrand Consult\`:
-- `Записи\` — recordings (`2026-11-30 17-48 Elgrand E50.ecrec`), CSV next to them;
+- `Записи\` — recordings (`2026-11-30 17-48 Elgrand E50.ecrec`), CSV next to them; deleted recordings and
+  full copies of trimmed ones are in `Записи\Удалённые\`;
 - `Проверки.jsonl` — check results;
 - `Журналы обмена\` — exchange logs, if enabled under Advanced;
 - `журнал программы.txt` — the program log: connections, recordings, code clearing, errors and crashes in

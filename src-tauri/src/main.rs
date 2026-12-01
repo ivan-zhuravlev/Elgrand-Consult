@@ -38,6 +38,8 @@ fn main() {
             applog::set_log_lang,
             applog::read_app_log,
             files::save_log_table,
+            files::delete_recording,
+            files::trim_recording,
             files::export_bundle,
             files::get_meta,
             files::set_meta,

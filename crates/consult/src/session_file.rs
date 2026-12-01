@@ -258,6 +258,103 @@ impl Session {
         Some(self.list_params(l)?.iter().map(|p| p.regs.len()).sum())
     }
 
+    /// The part between `from` and `to` ms, its times starting again at 0. Marks and code reads
+    /// outside the part are dropped; the end line gets the new length.
+    pub fn trimmed(&self, from: u64, to: u64) -> Session {
+        let inside = |t: u64| t >= from && t <= to;
+        let last = self
+            .frames
+            .iter()
+            .map(|f| f.0)
+            .chain(self.marks.iter().map(|m| m.0))
+            .chain(self.codes.iter().map(|c| c.0))
+            .filter(|t| inside(*t))
+            .max()
+            .unwrap_or(from);
+        Session {
+            header: self.header.clone(),
+            frames: self
+                .frames
+                .iter()
+                .filter(|f| inside(f.0))
+                .map(|(t, l, b)| (t - from, *l, b.clone()))
+                .collect(),
+            marks: self
+                .marks
+                .iter()
+                .filter(|m| inside(m.0))
+                .map(|(t, s)| (t - from, s.clone()))
+                .collect(),
+            codes: self
+                .codes
+                .iter()
+                .filter(|c| inside(c.0))
+                .map(|(t, c)| (t - from, c.clone()))
+                .collect(),
+            end: Some((
+                self.end.map_or(last, |e| e.0.min(to).max(last)) - from,
+                self.end.map_or(0, |e| e.1),
+            )),
+            skipped_lines: 0,
+        }
+    }
+
+    /// The recording as file text, lines in time order.
+    pub fn to_text(&self) -> String {
+        let mut lines: Vec<(u64, Line)> = Vec::new();
+        for (t, l, b) in &self.frames {
+            lines.push((
+                *t,
+                Line::Frame {
+                    t: *t,
+                    l: *l,
+                    f: to_hex(b),
+                },
+            ));
+        }
+        for (t, text) in &self.marks {
+            lines.push((
+                *t,
+                Line::Mark {
+                    t: *t,
+                    text: text.clone(),
+                },
+            ));
+        }
+        for (t, codes) in &self.codes {
+            lines.push((
+                *t,
+                Line::Codes {
+                    t: *t,
+                    codes: codes.clone(),
+                },
+            ));
+        }
+        // Stable: at equal times frames stay before marks and codes, as they were written.
+        lines.sort_by_key(|(t, _)| *t);
+        let mut out = Vec::new();
+        let _ = write_line(&mut out, &Line::Header(Box::new(self.header.clone())));
+        for (_, line) in &lines {
+            let _ = write_line(&mut out, line);
+        }
+        if let Some((t, dropped)) = self.end {
+            let _ = write_line(&mut out, &Line::End { t, dropped });
+        }
+        String::from_utf8(out).unwrap_or_default()
+    }
+
+    /// Codes read during the recording, each once.
+    pub fn codes_seen(&self) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .codes
+            .iter()
+            .flat_map(|(_, c)| c.iter().map(|r| r.code.clone()))
+            .collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
     pub fn duration_ms(&self) -> u64 {
         self.end
             .map(|e| e.0)
@@ -462,6 +559,46 @@ mod tests {
         let csv = s.to_csv();
         assert!(csv.starts_with("t [s],rpm [rpm],"), "{csv}");
         assert!(csv.lines().nth(2).expect("row").starts_with("0.080,775,"));
+    }
+
+    #[test]
+    fn trimming_keeps_the_part_and_restarts_time() {
+        let h = header();
+        let fast_len: usize = h.lists[0]
+            .iter()
+            .map(|id| h.params.iter().find(|p| &p.id == id).map_or(0, |p| p.regs.len()))
+            .sum();
+        let mut w = Writer::new(Vec::new(), h).expect("header");
+        let frame = vec![0u8; fast_len];
+        for ms in [0, 1000, 2000, 3000, 4000] {
+            w.frame(Duration::from_millis(ms), 0, &frame).expect("frame");
+        }
+        w.mark(Duration::from_millis(500), "before").expect("mark");
+        w.mark(Duration::from_millis(2500), "inside").expect("mark");
+        w.codes(
+            Duration::from_millis(2600),
+            vec![CodeRec {
+                code: "34".into(),
+                starts: 1,
+            }],
+        )
+        .expect("codes");
+        let bytes = w.end(Duration::from_millis(4200), 2).expect("end");
+        let s = Session::parse(std::str::from_utf8(&bytes).expect("utf8")).expect("parse");
+
+        let cut = s.trimmed(1000, 3000);
+        assert_eq!(
+            cut.frames.iter().map(|f| f.0).collect::<Vec<_>>(),
+            [0, 1000, 2000]
+        );
+        assert_eq!(cut.marks, [(1500, "inside".to_owned())]);
+        assert_eq!(cut.end, Some((2000, 2)));
+        assert_eq!(cut.codes_seen(), ["34"]);
+        let back = Session::parse(&cut.to_text()).expect("parse again");
+        assert_eq!(back.frames, cut.frames);
+        assert_eq!(back.marks, cut.marks);
+        assert_eq!(back.end, cut.end);
+        assert_eq!(back.skipped_lines, 0);
     }
 
     #[test]

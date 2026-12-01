@@ -8,20 +8,24 @@ import {
   type ConnectInfo,
   type ConnectOptions,
   type FaultCode,
+  type LinkEvent,
   type Progress,
   type UiError,
 } from "./api";
 import { Codes } from "./Codes";
 import { Connect } from "./Connect";
-import { hex } from "./format";
-import { dicts, initialLang, LANGS, saveLang, type Lang } from "./i18n";
+import { formatValue, hex } from "./format";
+import { dicts, initialLang, LANGS, paramName, saveLang, type Lang } from "./i18n";
 import { Live, type Series } from "./Live";
 import { Checks } from "./Checks";
 import { Recordings } from "./Recordings";
 import { Reference } from "./Reference";
 import { Report } from "./Report";
 import { AppLog } from "./AppLog";
+import { Drive } from "./Drive";
+import { Wizard } from "./Wizard";
 import { LONG_HISTORY_MS, Trends } from "./Trends";
+import { activeAlarms, useAlarms, useAlarmSound } from "./alarms";
 import { addVg33ePart, vg33eParts } from "./vg33eParts";
 import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
 
@@ -36,7 +40,12 @@ export function App() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [notice, setNotice] = useState<{ text: string; file: string } | null>(null);
-  const [tab, setTab] = useState<"live" | "trends" | "codes" | "checks">("live");
+  // Lost link being restored by the backend, or the result for a few seconds.
+  const [link, setLink] = useState<LinkEvent | null>(null);
+  const [drive, setDrive] = useState(false);
+  // The last mark put with F1–F4, so the screen in front of the user can confirm it.
+  const [keyMark, setKeyMark] = useState<{ text: string; n: number } | null>(null);
+  const [tab, setTab] = useState<"live" | "trends" | "wizard" | "codes" | "checks">("live");
   const [live, setLive] = useState(false);
   const [record, setRecord] = useState(true);
   const [recordingFile, setRecordingFile] = useState<string | null>(null);
@@ -45,6 +54,7 @@ export function App() {
   const [simRecording, setSimRecording] = useState<string | null>(null);
   const [, setTick] = useState(0);
   const timingCal = useTimingCal();
+  const { alarms, sound } = useAlarms();
 
   // Script errors go to the program log, so a problem at the car can be traced afterwards.
   useEffect(() => {
@@ -108,6 +118,10 @@ export function App() {
             l.v.splice(0, k);
           }
         }
+      }),
+      backend.onLink((e) => {
+        setLink(e);
+        if (e.state !== "lost") window.setTimeout(() => setLink((cur) => (cur === e ? null : cur)), 8000);
       }),
       backend.onLiveEnded((e) => {
         setLive(false);
@@ -195,25 +209,30 @@ export function App() {
     setConn(null);
   };
 
-  const startLive = async () => {
+  const startLive = async (forceRecord = false) => {
     resetData();
+    setLink(null);
     setNotice(null);
-    const file = await run(() => backend.startLive(record));
+    const file = await run(() => backend.startLive(forceRecord || record));
     if (file !== undefined) {
       setLive(true);
       setRecordingFile(file);
     }
+    return file ?? null;
   };
 
   const stopLive = async () => {
-    savedNotice(await run(() => backend.stopLive()));
+    const file = await run(() => backend.stopLive());
+    savedNotice(file);
     setLive(false);
     setRecordingFile(null);
+    return file ?? null;
   };
 
+  /// Returns the mark's time in the recording (ms), if one is being written.
   const addMark = async (text: string) => {
     marks.current.push({ t: now.current, text });
-    await run(() => backend.addMark(text));
+    return run(() => backend.addMark(text));
   };
 
   const readCodes = async () => {
@@ -245,6 +264,29 @@ export function App() {
   const fit = conn?.params.some((p) => p.id === "timing" && p.unit === "raw") ? activeFit(timingCal) : null;
   const [liveLatest, liveHistory] = calibrateLive(latest.current, history.current, fit);
   const longLive = tab === "trends" ? calibrateLive(latest.current, longHistory.current, fit)[1] : longHistory.current;
+
+  const alarmed = live ? activeAlarms(alarms, liveLatest) : [];
+
+  // F1–F4 put the quick marks while recording, on any screen.
+  const quickMark = useRef<(i: number) => void>(() => undefined);
+  quickMark.current = (i) => {
+    const text = t.quickMarks[i];
+    if (live && recordingFile && text) {
+      void addMark(text);
+      setKeyMark((m) => ({ text, n: (m?.n ?? 0) + 1 }));
+    }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const i = ["F1", "F2", "F3", "F4"].indexOf(e.key);
+      if (i < 0) return;
+      e.preventDefault();
+      quickMark.current(i);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useAlarmSound(alarmed, sound);
 
   const nowMs = performance.now();
   frameTimes.current = frameTimes.current.filter((x) => x > nowMs - 1000);
@@ -291,6 +333,23 @@ export function App() {
           </button>
         </div>
       )}
+      {link && (
+        <div className={`link-banner ${link.state}`} role="status">
+          {link.state === "lost" ? t.link.lost : link.state === "restored" ? t.link.restored(link.seconds ?? 0) : t.link.gaveUp}
+        </div>
+      )}
+      {alarmed.length > 0 && conn && (
+        <div className="alarm-banner" role="alert">
+          {t.alarm.out(
+            alarmed
+              .map((id) => {
+                const unit = conn.params.find((p) => p.id === id)?.unit ?? "";
+                return `${paramName(t, id)} ${formatValue(id, liveLatest[id])} ${t.units[unit] ?? unit}`.trim();
+              })
+              .join(", "),
+          )}
+        </div>
+      )}
       {notice && (
         <div className="saved" role="status">
           <span>{notice.text}</span>
@@ -303,6 +362,22 @@ export function App() {
         </div>
       )}
 
+      {drive && conn && (
+        <Drive
+          t={t}
+          params={calibrateParams(conn.params, fit)}
+          latest={liveLatest}
+          now={now.current}
+          live={live}
+          recordingFile={recordingFile}
+          link={link}
+          keyMark={keyMark}
+          onMark={addMark}
+          onStart={() => void startLive()}
+          onStop={stopLive}
+          onClose={() => setDrive(false)}
+        />
+      )}
       {page === "log" ? (
         <AppLog t={t} lang={lang} onError={setError} />
       ) : page === "report" ? (
@@ -356,7 +431,7 @@ export function App() {
               {conn.traceFile && <p className="fine">{t.traceOn(conn.traceFile)}</p>}
             </div>
             <nav className="tabs">
-              {(conn.unit === "at" || !conn.recognized ? (["live", "trends", "codes"] as const) : (["live", "trends", "codes", "checks"] as const)).map((k) => (
+              {(conn.unit === "at" || !conn.recognized ? (["live", "trends", "codes"] as const) : (["live", "trends", "wizard", "codes", "checks"] as const)).map((k) => (
                 <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
                   <span>{t.tabs[k]}</span>
                   {k === "codes" && codes && codes.length > 0 && <em>{codes.length}</em>}
@@ -385,8 +460,9 @@ export function App() {
                 record={record}
                 onRecordChange={setRecord}
                 onMark={addMark}
-                onStart={startLive}
+                onStart={() => void startLive()}
                 onStop={stopLive}
+                onDrive={() => setDrive(true)}
               />
             ) : tab === "trends" ? (
               <Trends
@@ -394,6 +470,7 @@ export function App() {
                 params={calibrateParams(conn.params, fit)}
                 history={longLive}
                 marks={marks.current}
+                onError={setError}
                 now={now.current}
                 live={live}
                 fps={frameTimes.current.length}
@@ -402,8 +479,23 @@ export function App() {
                 record={record}
                 onRecordChange={setRecord}
                 onMark={addMark}
-                onStart={startLive}
+                onStart={() => void startLive()}
                 onStop={stopLive}
+              />
+            ) : tab === "wizard" ? (
+              <Wizard
+                t={t}
+                latest={liveLatest}
+                now={now.current}
+                live={live}
+                recordingFile={recordingFile}
+                codes={codes}
+                onStartRecording={() => startLive(true)}
+                onStop={stopLive}
+                onReadCodes={readCodes}
+                onMark={addMark}
+                onOpenRecording={openRecording}
+                onError={setError}
               />
             ) : tab === "codes" ? (
               <Codes

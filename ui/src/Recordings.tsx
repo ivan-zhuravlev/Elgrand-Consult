@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { asUiError, backend, inTauri, type LoadedRecording, type RecordingInfo, type RecordingMeta, type UiError } from "./api";
 import { Analysis } from "./AnalysisPanel";
 import { Chart, type Lane } from "./Chart";
+import { DUTY, withDuty } from "./derived";
 import { clock, formatValue, localizeMarks } from "./format";
 import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict } from "./i18n";
@@ -35,7 +36,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
   const timingFit = activeFit(useTimingCal());
   const [list, setList] = useState<RecordingInfo[] | null>(null);
   const [recRaw, setRec] = useState<LoadedRecording | null>(null);
-  const rec = useMemo(() => (recRaw ? localizeMarks(calibrateRecording(recRaw, timingFit), t.systemMarks) : null), [recRaw, timingFit, t]);
+  const rec = useMemo(() => (recRaw ? localizeMarks(calibrateRecording({ ...recRaw, series: withDuty(recRaw.series) }, timingFit), t.systemMarks) : null), [recRaw, timingFit, t]);
   const [chosen, setChosen] = useState<string[]>(DEFAULT_LANES);
   const [view, setView] = useState<[number, number]>([0, 1]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -47,10 +48,12 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
   const [cmpMeta, setCmpMeta] = useState<RecordingMeta>({});
   const [cmpFile, setCmpFile] = useState("");
   const [cmpRaw, setCmp] = useState<LoadedRecording | null>(null);
-  const cmp = useMemo(() => (cmpRaw ? localizeMarks(calibrateRecording(cmpRaw, timingFit), t.systemMarks) : null), [cmpRaw, timingFit, t]);
+  const cmp = useMemo(() => (cmpRaw ? localizeMarks(calibrateRecording({ ...cmpRaw, series: withDuty(cmpRaw.series) }, timingFit), t.systemMarks) : null), [cmpRaw, timingFit, t]);
   const [offsetMs, setOffsetMs] = useState(0);
   const [markA, setMarkA] = useState("");
   const [markB, setMarkB] = useState("");
+  const [query, setQuery] = useState("");
+  const [confirm, setConfirm] = useState<"delete" | "trim" | null>(null);
 
   useEffect(() => {
     setCmp(null);
@@ -112,6 +115,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
     setRec(null);
     setNotice(null);
     setRenaming(null);
+    setConfirm(null);
     if (!selected) return;
     let alive = true;
     backend
@@ -188,6 +192,46 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
 
   const titleOf = (file: string) => file.replace(/\.ecrec$/, "").split(" — ")[1] ?? "";
 
+  // Search by title, date, note, part number and codes read; all words must match.
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = (list ?? []).filter((r) => {
+    if (words.length === 0) return true;
+    const w = when(r.startedAt, lang);
+    const hay = [r.file, r.title, w.date, w.time, r.note, r.partNumber, ...(r.codes ?? []).map((c) => `${t.codeWord} ${c} ${c}`)]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return words.every((x) => hay.includes(x));
+  });
+
+  const deleteRecording = async () => {
+    if (!rec) return;
+    try {
+      await backend.deleteRecording(rec.file);
+      setConfirm(null);
+      onSelect(null);
+      await refresh();
+    } catch (e) {
+      onError(asUiError(e));
+    }
+  };
+
+  const trim = async () => {
+    if (!rec) return;
+    try {
+      await backend.trimRecording(rec.file, view[0], view[1]);
+      setConfirm(null);
+      const r = await backend.loadRecording(rec.file);
+      setRec(r);
+      setView([0, Math.max(r.durationMs, 2000)]);
+      setNotice(t.recTools.trimmed);
+      await refresh();
+    } catch (e) {
+      onError(asUiError(e));
+    }
+  };
+  const trimmable = rec ? view[0] > 500 || view[1] < rec.durationMs - 500 : false;
+
   return (
     <div className="recordings">
       <aside className="rec-list">
@@ -197,11 +241,16 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
             {t.openFolder}
           </button>
         </div>
+        {list && list.length > 0 && (
+          <input className="rec-search" type="search" value={query} placeholder={t.recTools.search} onChange={(e) => setQuery(e.target.value)} />
+        )}
         {list === null ? null : list.length === 0 ? (
           <p className="empty">{t.recordingsEmpty}</p>
+        ) : shown.length === 0 ? (
+          <p className="empty">{t.recTools.nothingFound}</p>
         ) : (
           <ul>
-            {list.map((r) => {
+            {shown.map((r) => {
               const w = when(r.startedAt, lang);
               return (
                 <li key={r.file}>
@@ -215,6 +264,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
                       {r.simulated && <em className="tag-soft">{t.simulatedTag}</em>}
                       {r.cutOff && <em className="tag-soft red">{t.cutOffTag}</em>}
                     </span>
+                    {r.codes && r.codes.length > 0 && <span className="rec-codes">{t.recTools.codes(r.codes.join(", "))}</span>}
                   </button>
                 </li>
               );
@@ -296,11 +346,39 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
                 <button className="secondary small" onClick={exportCsv}>
                   {t.exportCsv}
                 </button>
+                <button className="secondary small" onClick={() => setConfirm(confirm === "trim" ? null : "trim")} disabled={!trimmable} title={trimmable ? "" : t.recTools.trimHint}>
+                  {t.recTools.trim}
+                </button>
+                <button className="secondary small danger" onClick={() => setConfirm(confirm === "delete" ? null : "delete")}>
+                  {t.recTools.delete}
+                </button>
                 <button className="secondary small" onClick={() => onPlayInSimulator(rec.file)}>
                   {t.playInSim}
                 </button>
               </div>
             </div>
+            {confirm === "delete" && (
+              <div className="rec-confirm">
+                <span>{t.recTools.deleteConfirm}</span>
+                <button className="primary small danger" onClick={deleteRecording}>
+                  {t.recTools.delete}
+                </button>
+                <button className="link" onClick={() => setConfirm(null)}>
+                  {t.cancel}
+                </button>
+              </div>
+            )}
+            {confirm === "trim" && (
+              <div className="rec-confirm">
+                <span>{t.recTools.trimConfirm(clock(view[0]), clock(view[1]))}</span>
+                <button className="primary small" onClick={trim}>
+                  {t.recTools.trim}
+                </button>
+                <button className="link" onClick={() => setConfirm(null)}>
+                  {t.cancel}
+                </button>
+              </div>
+            )}
             {notice && <p className="notice">{notice}</p>}
             {rec.cutOff && <p className="notice red">{t.cutOffNote}</p>}
 
@@ -312,6 +390,7 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
               ))}
             </div>
 
+            {chosen.some((id) => DUTY[id]) && <p className="fine unverified">{t.dutyHint}</p>}
             {timingFit && recRaw?.series.some((s) => s.id === "timing" && s.unit === "raw") && (
               <p className="fine">
                 {t.timingByFormula} {formulaText(timingFit)}

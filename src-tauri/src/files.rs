@@ -48,6 +48,11 @@ pub struct RecordingInfo {
     part_number: Option<String>,
     size_bytes: u64,
     cut_off: bool,
+    /// The user's note, for the search.
+    note: Option<String>,
+    /// Codes read during the recording; `None` until the recording has been opened once
+    /// (recordings made before 0.15.0).
+    codes: Option<Vec<String>>,
 }
 
 /// Header and last line only, so long recordings list quickly.
@@ -85,7 +90,17 @@ fn summarize(path: &Path) -> Option<RecordingInfo> {
         .strip_suffix(&format!(".{EXTENSION}"))
         .and_then(|stem| stem.split_once(" — "))
         .map(|(_, t)| t.to_owned());
+    let meta = read_meta(path);
     Some(RecordingInfo {
+        note: meta
+            .get("note")
+            .and_then(|n| n.as_str())
+            .filter(|n| !n.is_empty())
+            .map(str::to_owned),
+        codes: meta
+            .get("codes")
+            .and_then(|c| c.as_array())
+            .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect()),
         title,
         file,
         started_at: header.started_at,
@@ -153,6 +168,12 @@ pub struct LoadedRecording {
 #[tauri::command]
 pub async fn load_recording(app: AppHandle, file: String) -> CmdResult<LoadedRecording> {
     let s = read_session(&app, &file)?;
+    // Older recordings learn their codes for the search the first time they are opened.
+    if let Ok(path) = recording_path(&app, &file) {
+        if read_meta(&path).get("codes").is_none() {
+            store_codes_seen(&path, s.codes_seen());
+        }
+    }
     Ok(LoadedRecording {
         duration_ms: s.duration_ms(),
         dropped: s.end.map(|e| e.1),
@@ -211,21 +232,139 @@ fn meta_path(recording: &Path) -> PathBuf {
     recording.with_extension("meta.json")
 }
 
+fn read_meta(recording: &Path) -> serde_json::Value {
+    fs::read_to_string(meta_path(recording))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .filter(serde_json::Value::is_object)
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+fn write_meta(recording: &Path, meta: &serde_json::Value) -> CmdResult<()> {
+    let text = serde_json::to_string_pretty(meta).map_err(|e| ui_error("files", e.to_string()))?;
+    fs::write(meta_path(recording), text).map_err(|e| ui_error("files", e.to_string()))
+}
+
+/// Remembers which codes were read during a recording, next to the user's note.
+pub fn store_codes_seen(recording: &Path, codes: Vec<String>) {
+    let mut meta = read_meta(recording);
+    meta["codes"] = serde_json::json!(codes);
+    let _ = write_meta(recording, &meta);
+}
+
+pub const DELETED_DIR: &str = "Удалённые";
+
+/// A free name in `Записи\Удалённые\` for `name` (adds " (2)", " (3)"… if taken).
+fn deleted_target(app: &AppHandle, name: &str) -> CmdResult<PathBuf> {
+    let dir = app_dir(app, RECORDINGS_DIR)?.join(DELETED_DIR);
+    fs::create_dir_all(&dir).map_err(|e| ui_error("files", e.to_string()))?;
+    let stem = name.strip_suffix(&format!(".{EXTENSION}")).unwrap_or(name);
+    let mut path = dir.join(name);
+    let mut n = 2;
+    while path.exists() || meta_path(&path).exists() {
+        path = dir.join(format!("{stem} ({n}).{EXTENSION}"));
+        n += 1;
+    }
+    Ok(path)
+}
+
+fn not_recording_now(state: &crate::session::AppState, file: &str) -> CmdResult<()> {
+    if crate::session::recording_now(state).as_deref() == Some(file) {
+        return Err(ui_error("busy", format!("{file} is being recorded")));
+    }
+    Ok(())
+}
+
+/// Moves a recording with its note and CSV to `Записи\Удалённые\`: out of the list, but not
+/// gone — the user can move it back in Explorer.
+#[tauri::command]
+pub async fn delete_recording(
+    app: AppHandle,
+    state: tauri::State<'_, crate::session::AppState>,
+    file: String,
+) -> CmdResult<()> {
+    not_recording_now(&state, &file)?;
+    let from = recording_path(&app, &file)?;
+    let to = deleted_target(&app, &file)?;
+    fs::rename(&from, &to).map_err(|e| ui_error("files", e.to_string()))?;
+    if meta_path(&from).exists() {
+        let _ = fs::rename(meta_path(&from), meta_path(&to));
+    }
+    if from.with_extension("csv").exists() {
+        let _ = fs::rename(from.with_extension("csv"), to.with_extension("csv"));
+    }
+    crate::applog::event("recordingDeleted", serde_json::json!({ "file": file }));
+    Ok(())
+}
+
+/// Keeps only `from_ms`..`to_ms` of a recording. The full original goes to
+/// `Записи\Удалённые\` first, so nothing is lost by a wrong cut.
+#[tauri::command]
+pub async fn trim_recording(
+    app: AppHandle,
+    state: tauri::State<'_, crate::session::AppState>,
+    file: String,
+    from_ms: u64,
+    to_ms: u64,
+) -> CmdResult<()> {
+    not_recording_now(&state, &file)?;
+    if to_ms <= from_ms {
+        return Err(ui_error("files", "empty part"));
+    }
+    let path = recording_path(&app, &file)?;
+    let s = read_session(&app, &file)?;
+    let mut cut = s.trimmed(from_ms, to_ms);
+    if let Ok(t) = chrono::DateTime::parse_from_rfc3339(&cut.header.started_at) {
+        let shifted = t + chrono::Duration::milliseconds(i64::try_from(from_ms).unwrap_or(0));
+        cut.header.started_at = shifted.to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
+    }
+    let stem = file.strip_suffix(&format!(".{EXTENSION}")).unwrap_or(&file);
+    let backup = deleted_target(&app, &format!("{stem} (до обрезки).{EXTENSION}"))?;
+    fs::copy(&path, &backup).map_err(|e| ui_error("files", e.to_string()))?;
+    let mut meta = read_meta(&path);
+    let _ = write_meta(&backup, &meta);
+    fs::write(&path, cut.to_text()).map_err(|e| ui_error("files", e.to_string()))?;
+    // Hand-picked segments move with the time; those outside the part go.
+    if let Some(segs) = meta.get_mut("segments").and_then(|v| v.as_array_mut()) {
+        let span = (to_ms - from_ms) as f64;
+        let from = from_ms as f64;
+        segs.retain_mut(|seg| {
+            let (Some(a), Some(b)) = (seg["t0"].as_f64(), seg["t1"].as_f64()) else {
+                return false;
+            };
+            let (a, b) = ((a - from).max(0.0), (b - from).min(span));
+            if b <= a {
+                return false;
+            }
+            seg["t0"] = serde_json::json!(a);
+            seg["t1"] = serde_json::json!(b);
+            true
+        });
+    }
+    meta["codes"] = serde_json::json!(cut.codes_seen());
+    write_meta(&path, &meta)?;
+    let _ = fs::remove_file(path.with_extension("csv"));
+    crate::applog::event(
+        "recordingTrimmed",
+        serde_json::json!({ "file": file, "fromMs": from_ms, "toMs": to_ms }),
+    );
+    Ok(())
+}
+
 /// The recording's meta as stored (JSON object), or `{}`.
 #[tauri::command]
 pub async fn get_meta(app: AppHandle, file: String) -> CmdResult<serde_json::Value> {
-    let path = meta_path(&recording_path(&app, &file)?);
-    Ok(fs::read_to_string(path)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_else(|| serde_json::json!({})))
+    Ok(read_meta(&recording_path(&app, &file)?))
 }
 
 #[tauri::command]
-pub async fn set_meta(app: AppHandle, file: String, meta: serde_json::Value) -> CmdResult<()> {
-    let path = meta_path(&recording_path(&app, &file)?);
-    let text = serde_json::to_string_pretty(&meta).map_err(|e| ui_error("files", e.to_string()))?;
-    fs::write(path, text).map_err(|e| ui_error("files", e.to_string()))
+pub async fn set_meta(app: AppHandle, file: String, mut meta: serde_json::Value) -> CmdResult<()> {
+    let path = recording_path(&app, &file)?;
+    // The codes index belongs to the app; keep it whatever the interface sends.
+    if let Some(codes) = read_meta(&path).get("codes").cloned() {
+        meta["codes"] = codes;
+    }
+    write_meta(&path, &meta)
 }
 
 /// Writes `<same name>.csv` next to the recording and shows it in Explorer.
@@ -365,7 +504,8 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<(PathBuf, String)>) {
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            if path != root.join(BUNDLES_DIR) {
+            // Earlier bundles and deleted recordings stay out.
+            if path != root.join(BUNDLES_DIR) && path != root.join(RECORDINGS_DIR).join(DELETED_DIR) {
                 collect(root, &path, out);
             }
         } else if let Ok(rel) = path.strip_prefix(root) {

@@ -57,12 +57,22 @@ export function describe(t: Dict, ev: LogEvent): Row {
     }
     case "disconnect":
       return row("info", "link", L.ev.disconnect);
+    case "linkLost":
+      return row("bad", "link", L.ev.linkLost);
+    case "linkRestored":
+      return row("ok", "link", L.ev.linkRestored(num(ev, "seconds")));
+    case "linkGaveUp":
+      return row("bad", "link", L.ev.linkGaveUp(num(ev, "seconds")));
     case "clearCodes":
       return row("info", "work", L.ev.clearCodes(list(ev, "before")));
     case "codesCleared": {
       const after = list(ev, "after");
       return row(after ? "bad" : "ok", "work", L.ev.codesCleared(after));
     }
+    case "recordingDeleted":
+      return row("info", "work", L.ev.recordingDeleted(stem(str(ev, "file"))));
+    case "recordingTrimmed":
+      return row("info", "work", L.ev.recordingTrimmed(stem(str(ev, "file")), num(ev, "fromMs") / 1000, num(ev, "toMs") / 1000));
     case "bundle":
       return row("info", "other", L.ev.bundle(str(ev, "file"), num(ev, "count")));
     case "crash":

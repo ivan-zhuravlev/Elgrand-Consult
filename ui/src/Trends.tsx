@@ -1,9 +1,11 @@
 // Long live charts: the user picks a few parameters and sees minutes of history at once,
 // on top of the 30-second sparklines of the tiles.
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import type { ParamInfo } from "./api";
+import { asUiError, backend, type LoadedRecording, type ParamInfo, type RecordingInfo, type Series as RecSeries, type UiError } from "./api";
+import { DUTY, dutyParams, injDuty, withDuty } from "./derived";
+import { activeFit, calibrateRecording, useTimingCal } from "./timingCal";
 import { Chart, type Lane } from "./Chart";
 import { LiveBar, type LiveBarProps, type Series } from "./Live";
 import { paramName } from "./i18n";
@@ -15,6 +17,7 @@ const MAX = 6;
 const PICK_KEY = "ec.trendParams";
 const WINDOW_KEY = "ec.trendWindow";
 const DEFAULT_PICK = ["rpm", "coolant", "o2_b1", "o2_b2"];
+const PAIRS_KEY = "ec.trendPairs";
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -35,13 +38,41 @@ function save(key: string, value: unknown) {
 
 interface Props extends Omit<LiveBarProps, "started" | "legend"> {
   params: ParamInfo[];
+  onError?(e: UiError): void;
   history: Map<string, Series>;
   marks: { t: number; text: string }[];
 }
 
 export function Trends(props: Props) {
   const { t, params, history, now, marks } = props;
-  const chartable = params.filter((p) => p.unit !== "bits");
+  const chartable = [...params.filter((p) => p.unit !== "bits"), ...dutyParams(params)];
+  const [pairs, setPairs] = useState<boolean>(() => load(PAIRS_KEY, false));
+  const timingFit = activeFit(useTimingCal());
+
+  // Reference: a past recording drawn in grey under the live lines.
+  const [recordings, setRecordings] = useState<RecordingInfo[]>([]);
+  const [refFile, setRefFile] = useState<string>("");
+  const [refRaw, setRefRaw] = useState<LoadedRecording | null>(null);
+  const [align, setAlign] = useState<string>(""); // "" = start to start, else a mark text
+  useEffect(() => {
+    backend.listRecordings().then(setRecordings, () => undefined);
+  }, []);
+  useEffect(() => {
+    setRefRaw(null);
+    setAlign("");
+    if (!refFile) return;
+    backend.loadRecording(refFile).then(setRefRaw, (e) => props.onError?.(asUiError(e)));
+  }, [refFile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ref = useMemo(() => (refRaw ? calibrateRecording({ ...refRaw, series: withDuty(refRaw.series) }, timingFit) : null), [refRaw, timingFit]);
+  const refMarks = ref ? [...new Set(ref.marks.map((m) => m.text))] : [];
+  // Shift that puts the reference's chosen mark on the latest live mark with the same text.
+  const liveAnchor = align ? [...marks].reverse().find((m) => m.text === align) : undefined;
+  const refAnchor = align ? ref?.marks.find((m) => m.text === align) : undefined;
+  const shift = liveAnchor && refAnchor ? liveAnchor.t - refAnchor.t : 0;
+  const refSeries = (id: string): RecSeries | undefined => {
+    const s = ref?.series.find((x) => x.id === id);
+    return s && shift ? { ...s, t: s.t.map((x) => x + shift) } : s;
+  };
   const [pick, setPick] = useState<string[]>(() => load(PICK_KEY, DEFAULT_PICK));
   const [win, setWin] = useState<number>(() => load(WINDOW_KEY, 5));
   // Set when the user drags or zooms: the view stays put until "back to now".
@@ -62,13 +93,26 @@ export function Trends(props: Props) {
   const winMs = win * 60_000;
   const duration = Math.max(now, winMs);
   const view: [number, number] = frozen ?? [Math.max(0, now - winMs), Math.max(now, winMs)];
-  const lanes: Lane[] = chosen.map((id) => {
+  const seriesOf = (id: string): RecSeries => {
     const p = chartable.find((x) => x.id === id) as ParamInfo;
-    const h = history.get(id) ?? { t: [], v: [] };
-    return { series: { id, unit: p.unit, t: h.t, v: h.v }, name: paramName(t, id), unit: t.units[p.unit] ?? p.unit };
-  });
+    const h = DUTY[id] ? (injDuty(history.get("rpm"), history.get(DUTY[id])) ?? { t: [], v: [] }) : (history.get(id) ?? { t: [], v: [] });
+    return { id, unit: p.unit, t: h.t, v: h.v };
+  };
+  const unitOf = (id: string) => {
+    const u = chartable.find((x) => x.id === id)?.unit ?? "";
+    return t.units[u] ?? u;
+  };
+  const lanes: Lane[] = [];
+  for (let i = 0; i < chosen.length; i += pairs ? 2 : 1) {
+    const id = chosen[i];
+    const lane: Lane = { series: seriesOf(id), compare: refSeries(id), name: paramName(t, id), unit: unitOf(id) };
+    const id2 = pairs ? chosen[i + 1] : undefined;
+    if (id2) lane.second = { series: seriesOf(id2), compare: refSeries(id2), name: paramName(t, id2), unit: unitOf(id2) };
+    lanes.push(lane);
+  }
+  const showsDuty = chosen.some((id) => DUTY[id]);
   // Fit the charts into the window: the bars above take about 330 px.
-  const laneHeight = Math.round(Math.min(360, Math.max(90, (window.innerHeight - 360) / Math.max(1, lanes.length))));
+  const laneHeight = Math.round(Math.min(360, Math.max(90, (window.innerHeight - 400) / Math.max(1, lanes.length))));
   const started = history.size > 0;
 
   return (
@@ -108,6 +152,45 @@ export function Trends(props: Props) {
         </div>
       </details>
 
+      <div className="trend-options">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={pairs}
+            onChange={(e) => {
+              setPairs(e.target.checked);
+              save(PAIRS_KEY, e.target.checked);
+            }}
+          />
+          {t.trendsPairs}
+        </label>
+        <label className="trend-ref">
+          <span>{t.trendsRef}</span>
+          <select value={refFile} onChange={(e) => setRefFile(e.target.value)}>
+            <option value="">{t.trendsRefNone}</option>
+            {recordings.map((r) => (
+              <option key={r.file} value={r.file}>
+                {r.file.replace(/\.ecrec$/, "")}
+              </option>
+            ))}
+          </select>
+        </label>
+        {ref && refMarks.length > 0 && (
+          <label className="trend-ref">
+            <span>{t.trendsAlign}</span>
+            <select value={align} onChange={(e) => setAlign(e.target.value)}>
+              <option value="">{t.trendsAlignStart}</option>
+              {refMarks.map((m) => (
+                <option key={m} value={m}>
+                  {t.trendsAlignMark(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {ref && align && !liveAnchor && <p className="fine unverified">{t.trendsAlignWaiting(align)}</p>}
+
       {lanes.length === 0 ? (
         <p className="empty big">{t.trendsNone}</p>
       ) : !started && !props.live ? (
@@ -122,8 +205,12 @@ export function Trends(props: Props) {
           onView={setFrozen}
           laneHeight={laneHeight}
           scale
+          compareColor="grey"
+          idleAt={frozen ? undefined : now}
         />
       )}
+      {ref && <p className="fine">{t.trendsRefLegend}</p>}
+      {showsDuty && <p className="fine unverified">{t.dutyHint}</p>}
       <p className="fine">{t.trendsHint}</p>
     </div>
   );

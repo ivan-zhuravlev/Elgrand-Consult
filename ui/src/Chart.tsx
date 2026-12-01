@@ -12,6 +12,8 @@ export interface Lane {
   compare?: Series;
   name: string;
   unit: string;
+  /// A second parameter in the same lane (orange), with its own scale unless the units match.
+  second?: { series: Series; compare?: Series; name: string; unit: string };
 }
 
 function visible(series: Series | undefined, t0: number, t1: number) {
@@ -36,6 +38,10 @@ interface Props {
   laneHeight?: number;
   /// Print each lane's visible min and max at its right edge.
   scale?: boolean;
+  /// Colour of the compared line: red for a compared recording, grey for a reference.
+  compareColor?: "red" | "grey";
+  /// Time whose values the labels show when the cursor is not over the chart (default: right edge).
+  idleAt?: number;
 }
 
 const DEFAULT_LANE_H = 76;
@@ -63,7 +69,7 @@ function niceStep(spanMs: number, px: number): number {
   return steps.find((s) => s >= target) ?? 3_600_000;
 }
 
-export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, view, onView, print, laneHeight, scale }: Props) {
+export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, view, onView, print, laneHeight, scale, compareColor = "red", idleAt }: Props) {
   const LANE_H = laneHeight ?? DEFAULT_LANE_H;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -96,26 +102,32 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
   );
 
   // Visible ranges per lane, computed once per view.
-  const ranges = useMemo(
-    () =>
-      lanes.map(({ series, compare }) => {
-        const a = visible(series, t0, t1);
-        const b = visible(compare, t0, t1);
-        let lo = Infinity, hi = -Infinity;
-        for (const [s, r] of [[series, a], [compare, b]] as const) {
-          if (!s || !r) continue;
-          for (let i = r.i0; i <= r.i1; i++) {
-            lo = Math.min(lo, s.v[i]);
-            hi = Math.max(hi, s.v[i]);
-          }
+  const ranges = useMemo(() => {
+    const span = (list: [Series | undefined, { i0: number; i1: number } | null][]) => {
+      let lo = Infinity, hi = -Infinity;
+      for (const [s, r] of list) {
+        if (!s || !r) continue;
+        for (let i = r.i0; i <= r.i1; i++) {
+          lo = Math.min(lo, s.v[i]);
+          hi = Math.max(hi, s.v[i]);
         }
-        if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
-        if (hi - lo < 1e-9) [lo, hi] = [lo - 1, hi + 1];
-        const pad = (hi - lo) * 0.1;
-        return { a, b, lo: lo - pad, hi: hi + pad };
-      }),
-    [lanes, t0, t1],
-  );
+      }
+      if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
+      if (hi - lo < 1e-9) [lo, hi] = [lo - 1, hi + 1];
+      const pad = (hi - lo) * 0.1;
+      return { lo: lo - pad, hi: hi + pad };
+    };
+    return lanes.map(({ series, compare, unit, second }) => {
+      const a = visible(series, t0, t1);
+      const b = visible(compare, t0, t1);
+      const c = second ? visible(second.series, t0, t1) : null;
+      const d = second ? visible(second.compare, t0, t1) : null;
+      const shared = second && second.unit === unit;
+      const own = span(shared ? [[series, a], [compare, b], [second.series, c], [second.compare, d]] : [[series, a], [compare, b]]);
+      const two = second ? (shared ? own : span([[second.series, c], [second.compare, d]])) : own;
+      return { a, b, c, d, ...own, lo2: two.lo, hi2: two.hi, shared: !!shared };
+    });
+  }, [lanes, t0, t1]);
 
   useEffect(() => {
     const c = canvas.current;
@@ -127,6 +139,8 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const navy = css("--navy"), red = css("--red"), line = css("--line"), muted = css("--muted"), card = css("--card"), paper = css("--paper");
+    const orange = "#c4700f";
+    const cmpColor = compareColor === "grey" ? "#9b948a" : red;
     g.clearRect(0, 0, width, height);
 
     // Time grid.
@@ -156,7 +170,7 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
       g.moveTo(0, y0 + LANE_H - 0.5);
       g.lineTo(width, y0 + LANE_H - 0.5);
       g.stroke();
-      const yOf = (v: number) => y0 + 8 + (1 - (v - r.lo) / (r.hi - r.lo)) * (LANE_H - 16);
+      let yOf = (v: number) => y0 + 8 + (1 - (v - r.lo) / (r.hi - r.lo)) * (LANE_H - 16);
 
       const plot = (series: Series, r: { i0: number; i1: number } | null, color: string, widthPx: number) => {
         if (!r) return;
@@ -196,8 +210,28 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
         }
         g.stroke();
       };
-      if (lanes[k].compare) plot(lanes[k].compare as Series, r.b, red, 1.3);
+      if (lanes[k].compare) plot(lanes[k].compare as Series, r.b, cmpColor, 1.3);
       plot(series, r.a, navy, 1.6);
+      const second = lanes[k].second;
+      if (second) {
+        const primary = yOf;
+        yOf = (v: number) => y0 + 8 + (1 - (v - r.lo2) / (r.hi2 - r.lo2)) * (LANE_H - 16);
+        if (second.compare) {
+          g.setLineDash([5, 4]);
+          plot(second.compare, r.d, cmpColor, 1.3);
+          g.setLineDash([]);
+        }
+        plot(second.series, r.c, orange, 1.6);
+        if (scale && r.c && !r.shared) {
+          const pad = ((r.hi2 - r.lo2) / 1.2) * 0.1;
+          g.fillStyle = orange;
+          g.textAlign = "right";
+          g.fillText(formatValue(second.series.id, r.hi2 - pad), width - 6, y0 + 26);
+          g.fillText(formatValue(second.series.id, r.lo2 + pad), width - 6, y0 + LANE_H - 26);
+          g.textAlign = "left";
+        }
+        yOf = primary;
+      }
       g.lineWidth = 1;
       if (scale && r.a) {
         const pad = (r.hi - r.lo) / 1.2 * 0.1;
@@ -251,7 +285,7 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
       g.lineTo(x, height - AXIS_H);
       g.stroke();
     }
-  }, [lanes, ranges, width, height, t0, t1, hover, marks, compareMarks, codeTimes, xOf, print, LANE_H, scale]);
+  }, [lanes, ranges, width, height, t0, t1, hover, marks, compareMarks, codeTimes, xOf, print, LANE_H, scale, compareColor]);
 
   // Wheel zoom needs a non-passive listener.
   useEffect(() => {
@@ -290,10 +324,11 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
         }}
         onDoubleClick={() => onView(clamp(0, durationMs))}
       />
-      {lanes.map(({ series, compare, name, unit }, k) => {
+      {lanes.map(({ series, compare, name, unit, second }, k) => {
         const at = (s: Series | undefined) => {
           if (!s || s.t.length === 0) return undefined;
-          const i = hoverT === null ? s.t.length - 1 : before(s.t, hoverT);
+          // Without the cursor: the value at the right edge of the view.
+          const i = before(s.t, hoverT ?? idleAt ?? t1);
           return i >= 0 ? s.v[i] : undefined;
         };
         return (
@@ -303,9 +338,22 @@ export function Chart({ lanes, durationMs, marks, compareMarks = [], codeTimes, 
               {formatValue(series.id, at(series))} <small>{unit}</small>
             </b>
             {compare && (
-              <b className="num cmp">
+              <b className={`num cmp ${compareColor}`}>
                 {formatValue(series.id, at(compare))} <small>{unit}</small>
               </b>
+            )}
+            {second && (
+              <>
+                <span className="second-name">{second.name}</span>
+                <b className="num second">
+                  {formatValue(second.series.id, at(second.series))} <small>{second.unit}</small>
+                </b>
+                {second.compare && (
+                  <b className={`num cmp ${compareColor}`}>
+                    {formatValue(second.series.id, at(second.compare))} <small>{second.unit}</small>
+                  </b>
+                )}
+              </>
             )}
           </div>
         );

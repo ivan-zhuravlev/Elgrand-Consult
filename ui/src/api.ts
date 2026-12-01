@@ -101,6 +101,13 @@ export interface UiError {
   message: string;
 }
 
+/// The streaming thread lost the unit and is getting it back by itself.
+export interface LinkEvent {
+  state: "lost" | "restored" | "gaveUp";
+  error: UiError | null;
+  seconds: number | null;
+}
+
 export interface LiveEnded {
   error: UiError | null;
   file: string | null;
@@ -115,6 +122,9 @@ export interface RecordingInfo {
   partNumber: string | null;
   sizeBytes: number;
   cutOff: boolean;
+  note: string | null;
+  /// Codes read during the recording; null until it has been opened once (older recordings).
+  codes: string[] | null;
 }
 
 export interface Series {
@@ -182,6 +192,10 @@ export interface Backend {
   loadRecording(file: string): Promise<LoadedRecording>;
   renameRecording(file: string, title: string): Promise<string>;
   exportCsv(file: string): Promise<string>;
+  /// Moves a recording to Записи\Удалённые.
+  deleteRecording(file: string): Promise<void>;
+  /// Keeps only the part fromMs..toMs; the full original goes to Записи\Удалённые.
+  trimRecording(file: string, fromMs: number, toMs: number): Promise<void>;
   openFolder(which: "recordings" | "traces" | "bundles" | "home"): Promise<void>;
   /// The program log as events, oldest first.
   readAppLog(): Promise<LogEvent[]>;
@@ -200,6 +214,7 @@ export interface Backend {
   onSample(cb: (s: Sample) => void): Promise<UnlistenFn>;
   onProgress(cb: (p: Progress) => void): Promise<UnlistenFn>;
   onLiveEnded(cb: (e: LiveEnded) => void): Promise<UnlistenFn>;
+  onLink(cb: (e: LinkEvent) => void): Promise<UnlistenFn>;
 }
 
 const tauriBackend: Backend = {
@@ -215,6 +230,8 @@ const tauriBackend: Backend = {
   loadRecording: (file) => invoke("load_recording", { file }),
   renameRecording: (file, title) => invoke("rename_recording", { file, title }),
   exportCsv: (file) => invoke("export_csv", { file }),
+  deleteRecording: (file) => invoke("delete_recording", { file }),
+  trimRecording: (file, fromMs, toMs) => invoke("trim_recording", { file, fromMs: Math.round(fromMs), toMs: Math.round(toMs) }),
   openFolder: (which) => invoke("open_folder", { which }),
   exportBundle: () => invoke("export_bundle"),
   appLog: (line) => invoke("app_log", { line }),
@@ -228,6 +245,7 @@ const tauriBackend: Backend = {
   onSample: (cb) => listen<Sample>("sample", (e) => cb(e.payload)),
   onProgress: (cb) => listen<Progress>("progress", (e) => cb(e.payload)),
   onLiveEnded: (cb) => listen<LiveEnded>("live-ended", (e) => cb(e.payload)),
+  onLink: (cb) => listen<LinkEvent>("link", (e) => cb(e.payload)),
 };
 
 export const inTauri = "__TAURI_INTERNALS__" in window;

@@ -1,7 +1,7 @@
 // Browser-only stand-in for the desktop backend, so the interface can be previewed without
 // Tauri. Values move around the E50 idle of 2026-11-30. The desktop app never uses this.
 
-import type { Backend, CheckRecord, ConnectInfo, FaultCode, LogEvent, RecordingMeta, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
+import type { Backend, CheckRecord, ConnectInfo, FaultCode, LinkEvent, LogEvent, RecordingMeta, LoadedRecording, Progress, RecordingInfo, Reference, Sample } from "./api";
 
 const FAST = ["rpm", "maf_b1", "coolant", "o2_b1", "o2_b2", "speed", "battery", "tps", "inj_b1", "inj_b2", "timing", "aac", "alpha_b1", "alpha_b2", "bits_13"];
 const SLOW = ["learn_b1", "learn_b2", "bits_1e", "bits_1f", "bits_21", "reg_3B", "reg_3D", "reg_3E", "reg_3F", "reg_40", "reg_43", "reg_44", "reg_45", "reg_46", "reg_47"];
@@ -108,6 +108,9 @@ function values(t: number): Record<string, number> {
 }
 
 const sampleCbs = new Set<(s: Sample) => void>();
+const linkCbs = new Set<(e: LinkEvent) => void>();
+/// Preview of a lost link: open the page with ?glitch, the link drops 6 s into live data for 4 s.
+let glitchTimers: number[] = [];
 const progressCbs = new Set<(p: Progress) => void>();
 let timer: number | undefined;
 let start = 0;
@@ -183,9 +186,9 @@ const DEMO_NOTE = {
 const isDemo = (file: string) => Object.values(DEMO_TITLE).some((t) => file.includes(t));
 
 let recordings: RecordingInfo[] = [
-  { file: "2026-11-30 17-48 Elgrand E50 — прогрев.ecrec", title: "прогрев", startedAt: "2026-11-30T17:48:03+07:00", durationMs: 240_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 812_000, cutOff: false },
-  { file: "2026-11-30 17-21 Elgrand E50.ecrec", title: null, startedAt: "2026-11-30T17:21:40+07:00", durationMs: 95_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 301_000, cutOff: true },
-  { file: "2026-11-30 16-02 Elgrand E50 (симулятор).ecrec", title: null, startedAt: "2026-11-30T16:02:11+07:00", durationMs: 30_000, simulated: true, partNumber: "23710-VE460", sizeBytes: 98_000, cutOff: false },
+  { file: "2026-11-30 17-48 Elgrand E50 — прогрев.ecrec", title: "прогрев", startedAt: "2026-11-30T17:48:03+07:00", durationMs: 240_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 812_000, cutOff: false, note: null, codes: ["21", "34"] },
+  { file: "2026-11-30 17-21 Elgrand E50.ecrec", title: null, startedAt: "2026-11-30T17:21:40+07:00", durationMs: 95_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 301_000, cutOff: true, note: null, codes: [] },
+  { file: "2026-11-30 16-02 Elgrand E50 (симулятор).ecrec", title: null, startedAt: "2026-11-30T16:02:11+07:00", durationMs: 30_000, simulated: true, partNumber: "23710-VE460", sizeBytes: 98_000, cutOff: false, note: null, codes: null },
 ];
 
 // A day at the car, as the program log would have it (from a real session, times kept).
@@ -253,14 +256,29 @@ export const mockBackend: Backend = {
   },
   async startLive(record) {
     start = performance.now();
+    let down = false;
     timer = window.setInterval(() => {
+      if (down) return;
       const t = (performance.now() - start) / 1000;
       sampleCbs.forEach((cb) => cb({ atMs: t * 1000, values: values(t), dropped: 0 }));
     }, 40);
+    if (new URLSearchParams(location.search).has("glitch")) {
+      glitchTimers = [
+        window.setTimeout(() => {
+          down = true;
+          linkCbs.forEach((cb) => cb({ state: "lost", error: { kind: "timeout", message: "timeout waiting for a frame" }, seconds: null }));
+        }, 6000),
+        window.setTimeout(() => {
+          down = false;
+          linkCbs.forEach((cb) => cb({ state: "restored", error: null, seconds: 4.2 }));
+        }, 10_200),
+      ];
+    }
     return record ? "2026-11-30 20-15 Elgrand E50 (симулятор).ecrec" : null;
   },
   async stopLive() {
     window.clearInterval(timer);
+    glitchTimers.forEach((x) => window.clearTimeout(x));
     return "2026-11-30 20-15 Elgrand E50 (симулятор).ecrec";
   },
   async addMark() {
@@ -272,7 +290,7 @@ export const mockBackend: Backend = {
   },
   async listRecordings() {
     const t = DEMO_TITLE[demoLang()];
-    return recordings.map((r) => (r.title === DEMO_TITLE.ru ? { ...r, title: t, file: r.file.replace(DEMO_TITLE.ru, t) } : r));
+    return recordings.map((r) => (r.title === DEMO_TITLE.ru ? { ...r, title: t, file: r.file.replace(DEMO_TITLE.ru, t), note: DEMO_NOTE[demoLang()] } : r));
   },
   async loadRecording(file) {
     await sleep(150);
@@ -283,6 +301,12 @@ export const mockBackend: Backend = {
     const name = title.trim() ? `${base} — ${title.trim()}.ecrec` : `${base}.ecrec`;
     recordings = recordings.map((r) => (r.file === file ? { ...r, file: name, title: title.trim() || null } : r));
     return name;
+  },
+  async deleteRecording(file) {
+    recordings = recordings.filter((r) => r.file !== file);
+  },
+  async trimRecording() {
+    await sleep(200);
   },
   async exportCsv(file) {
     return file.replace(/\.ecrec$/, ".csv");
@@ -323,5 +347,9 @@ export const mockBackend: Backend = {
   },
   async onLiveEnded() {
     return () => {};
+  },
+  async onLink(cb) {
+    linkCbs.add(cb);
+    return () => linkCbs.delete(cb);
   },
 };
