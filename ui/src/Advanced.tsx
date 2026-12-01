@@ -4,7 +4,7 @@
 import { useState } from "react";
 
 import type { ParamInfo } from "./api";
-import { getAdvanced, parseRegs, regId, setAdvanced, useAdvanced, type Formula } from "./advanced";
+import { getAdvanced, parseRegs, regId, setAdvanced, useAdvanced, type Formula } from "./advancedSettings";
 import { formatValue } from "./format";
 import { paramName, type Dict } from "./i18n";
 

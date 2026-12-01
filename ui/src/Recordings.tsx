@@ -6,7 +6,7 @@ import { Chart, type Lane } from "./Chart";
 import { DUTY, withDuty } from "./derived";
 import { clock, formatValue, localizeMarks } from "./format";
 import { speedFactor, useSpeedCal } from "./speedCal";
-import { formulaRecording, useAdvanced } from "./advanced";
+import { formulaRecording, useAdvanced } from "./advancedSettings";
 import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict } from "./i18n";
 

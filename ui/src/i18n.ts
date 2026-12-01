@@ -1,7 +1,7 @@
 // Interface texts in Russian and English. Param ids, units, bit meanings and error kinds
 // come from the backend; everything shown to the user is translated here.
 
-import { getAdvanced } from "./advanced";
+import { getAdvanced } from "./advancedSettings";
 import { ja } from "./i18n-ja";
 
 export type Lang = "ru" | "en" | "ja";

@@ -29,7 +29,7 @@ import { Advanced } from "./Advanced";
 import { LONG_HISTORY_MS, Trends } from "./Trends";
 import { activeAlarms, useAlarms, useAlarmSound } from "./alarms";
 import { speedFactor, useSpeedCal } from "./speedCal";
-import { formulaLive, formulaParams, getAdvanced, useAdvanced } from "./advanced";
+import { formulaLive, formulaParams, getAdvanced, useAdvanced } from "./advancedSettings";
 import { addVg33ePart, vg33eParts } from "./vg33eParts";
 import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
 
