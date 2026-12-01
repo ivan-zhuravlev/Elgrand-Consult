@@ -90,6 +90,26 @@ So register 0A is **probably** the right-hand sensor (terminal 29), but this is 
    the diagnostic connector (p. 138) — which unit stores that code is not confirmed.
 5. **Battery**: multimeter on the battery while the app shows `battery`.
 
+## ECU part numbers
+
+The app picks its profile by the engine ECU part number (`D0`). VG33E numbers get the VG33E specs;
+the other E50 engines are named but get no specs.
+
+| Part number | Engine | Frame / period | Source |
+|---|---|---|---|
+| 23710-VE460 | VG33E | 1999, 2WD | the reference car |
+| 23710-VE410, -VE411 | VG33E | E-ALE50 (2WD) 1997–1999; -VE411 also GF-ALE50 1999–2000 | Nissan EPC (amayama) |
+| 23710-VE400, -VE401 | VG33E | E-ALWE50 (4WD) 1997–1999; -VE401 also GF-ALWE50 1999–2000 | Nissan EPC (amayama) |
+| 23710-VG015 | VG33E | listed with -VE411, frame not shown in the excerpt | Nissan EPC (amayama) |
+| 23710-VE320 | QD32ETi | 2WD | E50 owners (chat), matches breakers' listings |
+| 23710-VG100, -VG102, -VG104 | ZD30DDTi | ATE50 (2WD) 08.1999–06.2000 | Nissan EPC (epc-data) |
+| 23710-VG110, -VG112, -VG114, -VG115, -VG117, -VG119, -VG123, -VG182 | ZD30DDTi | ATWE50 (4WD) 08.1999–2002 | Nissan EPC (epcdata) |
+
+Not complete: the catalogue pages could only be read in search excerpts, and the reference car's
+own VE460 is not among them (the ECU reports its original number; the catalogue lists current
+ones). QD32ETi 4WD and VQ35DE (APE50, APWE50) numbers were not found. Unknown numbers still work:
+"This is a VG33E" remembers a number on that computer.
+
 ## What the app does with this
 
 | Feature | Where | Pages |

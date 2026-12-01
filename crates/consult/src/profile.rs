@@ -118,7 +118,7 @@ pub fn elgrand_e50() -> Profile {
         id: "elgrand-e50-vg33e",
         vehicle: "Nissan Elgrand E50",
         engine: "VG33E",
-        part_numbers: &["23710-VE460"],
+        part_numbers: E50_VG33E_PARTS,
         params,
         fast: &[
             "rpm", "maf_b1", "coolant", "o2_b1", "o2_b2", "speed", "battery", "tps", "inj_b1", "inj_b2",
@@ -274,13 +274,49 @@ pub fn generic_engine() -> Profile {
 
 pub const GENERIC_ENGINE: &str = "generic-engine";
 
+/// Elgrand E50 VG33E engine ECUs. VE460: the reference car. The rest: Nissan parts catalogue (EPC),
+/// frames E-/GF-ALE50 and E-/GF-ALWE50 — see docs/e50-reference.md.
+pub const E50_VG33E_PARTS: &[&str] = &[
+    "23710-VE460",
+    "23710-VE400",
+    "23710-VE401",
+    "23710-VE410",
+    "23710-VE411",
+    "23710-VG015",
+];
+
+/// Elgrand E50 ECUs of the other engines: the engine is named, but there are no reference values
+/// for it. ZD30DDTi: Nissan parts catalogue (ATE50, ATWE50). VE320: E50 owners (QD32ETi, 2WD).
+pub const E50_OTHER_PARTS: &[(&str, &str)] = &[
+    ("23710-VE320", "QD32ETi"),
+    ("23710-VG100", "ZD30DDTi"),
+    ("23710-VG102", "ZD30DDTi"),
+    ("23710-VG104", "ZD30DDTi"),
+    ("23710-VG110", "ZD30DDTi"),
+    ("23710-VG112", "ZD30DDTi"),
+    ("23710-VG114", "ZD30DDTi"),
+    ("23710-VG115", "ZD30DDTi"),
+    ("23710-VG117", "ZD30DDTi"),
+    ("23710-VG119", "ZD30DDTi"),
+    ("23710-VG123", "ZD30DDTi"),
+    ("23710-VG182", "ZD30DDTi"),
+];
+
 /// The VG33E profile for its known part numbers (built in, plus any the user marked as VG33E),
 /// the generic one otherwise.
 pub fn for_part_number(part_number: Option<&str>, user_vg33e: &[String]) -> Profile {
     let e50 = elgrand_e50();
     match part_number {
         Some(pn) if e50.part_numbers.contains(&pn) || user_vg33e.iter().any(|u| u == pn) => e50,
-        _ => generic_engine(),
+        Some(pn) => match E50_OTHER_PARTS.iter().find(|(p, _)| *p == pn) {
+            Some(&(_, engine)) => Profile {
+                vehicle: "Nissan Elgrand E50",
+                engine,
+                ..generic_engine()
+            },
+            None => generic_engine(),
+        },
+        None => generic_engine(),
     }
 }
 
@@ -302,6 +338,15 @@ mod tests {
         assert!(g.references.is_empty() && g.confirmed.is_empty() && g.manual_consistent.is_empty());
         assert_eq!(g.param("timing").map(|t| t.unit), Some("raw"));
         assert_eq!(g.vehicle, "Nissan");
+        // Catalogue VG33E numbers get the specs; other E50 engines are named but get none.
+        assert_eq!(for_part_number(Some("23710-VE401"), &[]).id, "elgrand-e50-vg33e");
+        let zd = for_part_number(Some("23710-VG123"), &[]);
+        assert_eq!(
+            (zd.id, zd.engine, zd.vehicle),
+            (GENERIC_ENGINE, "ZD30DDTi", "Nissan Elgrand E50")
+        );
+        assert!(zd.references.is_empty());
+        assert_eq!(for_part_number(Some("23710-VE320"), &[]).engine, "QD32ETi");
     }
 
     #[test]

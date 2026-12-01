@@ -311,8 +311,8 @@ export function App() {
               {conn.unit === "at" && <p className="fine unverified">{t.atNote}</p>}
               {!conn.recognized && (
                 <div className="fine unverified">
-                  <p>{t.notRecognized}</p>
-                  {conn.partNumber && (
+                  <p>{conn.engine ? t.knownNoSpecs(conn.engine) : t.notRecognized}</p>
+                  {conn.partNumber && !conn.engine && (
                     <button className="secondary small" onClick={markVg33e} disabled={busy}>
                       {t.markVg33e}
                     </button>
