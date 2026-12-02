@@ -122,9 +122,10 @@ export function Codes({ at, generic = false, t, lang, codes, busy, latest, units
                 <div className="code-name">{known(c.code)?.name ?? (at ? `${t.units2.at} 0x${c.code}` : t.codeUnknown)}</div>
                 <div className="muted">
                   {t.startsAgo(c.starts)}
-                  {known(c.code) && <> · {known(c.code)?.lamp ? t.lampOn : t.lampOff}</>}
+                  {known(c.code) && <> · {known(c.code)?.lamp === null ? t.lampUnknown : known(c.code)?.lamp ? t.lampOn : t.lampOff}</>}
                 </div>
                 {known(c.code) && <div className="code-when">{known(c.code)?.when}</div>}
+                {known(c.code)?.source && <div className="fine">{known(c.code)?.source}</div>}
                 {!at && !generic && <WhatToCheck t={t} lang={lang} code={c.code} latest={latest} units={units} />}
               </div>
             </li>

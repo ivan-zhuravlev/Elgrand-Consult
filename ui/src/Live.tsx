@@ -60,38 +60,59 @@ function Sparkline({ series, now }: { series: Series | undefined; now: number })
   );
 }
 
-const TACHO_MAX = 7000;
 const RPM_VIEW_KEY = "ec.rpmView";
+const SPEED_VIEW_KEY = "ec.speedView";
 
-/// Dial for engine speed: 0–7000 rpm over 240°, the manual's idle band (750 ± 50) marked.
-function Tacho({ value, unit }: { value: number | undefined; unit: string }) {
+interface DialSpec {
+  max: number;
+  /// Ticks: every `minor`, longer and numbered every `major` (number = value / `divisor`).
+  minor: number;
+  major: number;
+  divisor: number;
+  /// Red zone from this value to the end, as on the car's own gauge.
+  redFrom?: number;
+  /// Highlighted band (idle speed for the tachometer).
+  band?: [number, number];
+  /// Text over the hub (×1000 for the tachometer).
+  scaleNote?: string;
+}
+
+/// Scales as on the E50 instrument cluster (photos, 2026-12-02): tachometer 0–8 ×1000 with the
+/// red zone from 6000, speedometer 0–180 km/h numbered every 20.
+const TACHO: DialSpec = { max: 8000, minor: 500, major: 1000, divisor: 1000, redFrom: 6000, band: [700, 800], scaleNote: "×1000" };
+const SPEEDO: DialSpec = { max: 180, minor: 10, major: 20, divisor: 1 };
+
+function Dial({ value, unit, spec }: { value: number | undefined; unit: string; spec: DialSpec }) {
+  const { max, minor, major, divisor, redFrom, band, scaleNote } = spec;
   const cx = 100;
   const cy = 92;
   const r = 78;
-  const angle = (rpm: number) => ((-210 + (Math.min(Math.max(rpm, 0), TACHO_MAX) / TACHO_MAX) * 240) * Math.PI) / 180;
-  const at = (rpm: number, rad: number) => [cx + rad * Math.cos(angle(rpm)), cy + rad * Math.sin(angle(rpm))];
+  const angle = (v: number) => ((-210 + (Math.min(Math.max(v, 0), max) / max) * 240) * Math.PI) / 180;
+  const at = (v: number, rad: number) => [cx + rad * Math.cos(angle(v)), cy + rad * Math.sin(angle(v))];
   const arc = (from: number, to: number, rad: number) => {
     const [x0, y0] = at(from, rad);
     const [x1, y1] = at(to, rad);
-    const large = ((to - from) / TACHO_MAX) * 240 > 180 ? 1 : 0;
+    const large = ((to - from) / max) * 240 > 180 ? 1 : 0;
     return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${rad} ${rad} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
   };
   const [nx, ny] = at(value ?? 0, r - 14);
   return (
     <svg className="tacho" viewBox="0 0 200 150">
-      <path d={arc(0, TACHO_MAX, r)} className="tacho-track" />
-      <path d={arc(700, 800, r)} className="tacho-idle" />
-      {Array.from({ length: TACHO_MAX / 500 + 1 }, (_, i) => i * 500).map((v) => {
-        const major = v % 1000 === 0;
-        const [x0, y0] = at(v, r - (major ? 10 : 6));
+      <path d={arc(0, max, r)} className="tacho-track" />
+      {redFrom !== undefined && <path d={arc(redFrom, max, r)} className="tacho-red" />}
+      {band && <path d={arc(band[0], band[1], r)} className="tacho-idle" />}
+      {Array.from({ length: Math.floor(max / minor) + 1 }, (_, i) => i * minor).map((v) => {
+        const isMajor = v % major === 0;
+        const [x0, y0] = at(v, r - (isMajor ? 10 : 6));
         const [x1, y1] = at(v, r);
         const [tx, ty] = at(v, r - 22);
+        const red = redFrom !== undefined && v >= redFrom;
         return (
           <g key={v}>
-            <line x1={x0} y1={y0} x2={x1} y2={y1} className={major ? "tacho-tick major" : "tacho-tick"} />
-            {major && (
-              <text x={tx} y={ty + 4} className="tacho-num">
-                {v / 1000}
+            <line x1={x0} y1={y0} x2={x1} y2={y1} className={`tacho-tick${isMajor ? " major" : ""}${red ? " red" : ""}`} />
+            {isMajor && (
+              <text x={tx} y={ty + 4} className={red ? "tacho-num red" : "tacho-num"}>
+                {v / divisor}
               </text>
             )}
           </g>
@@ -105,9 +126,11 @@ function Tacho({ value, unit }: { value: number | undefined; unit: string }) {
       <text x={cx} y={cy + 52} className="tacho-unit">
         {unit}
       </text>
-      <text x={cx} y={cy - 28} className="tacho-unit">
-        ×1000
-      </text>
+      {scaleNote && (
+        <text x={cx} y={cy - 28} className="tacho-unit">
+          {scaleNote}
+        </text>
+      )}
     </svg>
   );
 }
@@ -257,10 +280,12 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
   const alarmed = alarmState(alarm, value);
   const [editing, setEditing] = useState(false);
   const unit = t.units[p.unit] ?? p.unit;
-  const isRpm = p.id === "rpm";
+  // Engine speed and road speed can be shown as the car's own gauges instead of a chart.
+  const dial = p.id === "rpm" ? TACHO : p.id === "speed" ? SPEEDO : null;
+  const viewKey = p.id === "rpm" ? RPM_VIEW_KEY : SPEED_VIEW_KEY;
   const [view, setView] = useState<"chart" | "tacho">(() => {
     try {
-      return localStorage.getItem(RPM_VIEW_KEY) === "tacho" ? "tacho" : "chart";
+      return localStorage.getItem(viewKey) === "tacho" ? "tacho" : "chart";
     } catch {
       return "chart";
     }
@@ -268,7 +293,7 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
   const pick = (v: "chart" | "tacho") => {
     setView(v);
     try {
-      localStorage.setItem(RPM_VIEW_KEY, v);
+      localStorage.setItem(viewKey, v);
     } catch {
       // Storage unavailable: lasts until the program closes.
     }
@@ -288,14 +313,19 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
             <BellIcon on={!!alarm} />
           </button>
         )}
-        {isRpm && (
+        {dial && (
           <span className="view-toggle">
             <button className={view === "chart" ? "on" : ""} onClick={() => pick("chart")} title={t.viewChart} aria-label={t.viewChart}>
               <svg viewBox="0 0 16 12">
                 <path d="M1 9 L4 5 L7 7 L10 2 L15 6" />
               </svg>
             </button>
-            <button className={view === "tacho" ? "on" : ""} onClick={() => pick("tacho")} title={t.viewTacho} aria-label={t.viewTacho}>
+            <button
+              className={view === "tacho" ? "on" : ""}
+              onClick={() => pick("tacho")}
+              title={p.id === "speed" ? t.viewSpeedo : t.viewTacho}
+              aria-label={p.id === "speed" ? t.viewSpeedo : t.viewTacho}
+            >
               <svg viewBox="0 0 16 12">
                 <path d="M2 10 A6 6 0 1 1 14 10" />
                 <path d="M8 10 L11 5" />
@@ -307,9 +337,9 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
       </div>
       {isBits ? (
         <Bits t={t} p={p} value={value} />
-      ) : isRpm && view === "tacho" ? (
+      ) : dial && view === "tacho" ? (
         <>
-          <Tacho value={value} unit={unit} />
+          <Dial value={value} unit={unit} spec={dial} />
           <Norms t={t} p={p} ctx={ctx} />
         </>
       ) : (

@@ -117,6 +117,14 @@ export const CODE_CHECKS: Record<string, { pins: string[]; params: string[]; ext
   "11": { pins: ["41, 51", "42"], params: ["rpm"] },
   "12": { pins: ["27", "26"], params: ["maf_b1"] },
   "13": { pins: ["28"], params: ["coolant"] },
+  "14": {
+    pins: ["53"],
+    params: ["speed", "rpm"],
+    extra: l(
+      "Если вместе с этим стоит на нуле и стрелка спидометра — ищите общий участок: датчик скорости, его разъём и проводку.",
+      "If the speedometer needle drops to zero at the same time, look at what they share: the speed sensor, its connector and wiring.",
+    ),
+  },
   "21": { pins: ["1", "2"], params: ["rpm"], extra: l("Свечи: зазор 1,0–1,1 мм (с. 9)", "Spark plugs: gap 1.0–1.1 mm (p. 9)") },
   "28": { pins: ["28", "6"], params: ["coolant"], extra: l("Термостат: открытие 82 °C (с. 111)", "Thermostat: opens at 82 °C (p. 111)") },
   "33": { pins: ["29 / 55", "111 / 115"], params: ["o2_b1", "o2_b2"] },

@@ -125,6 +125,8 @@ export const ja: Dict = {
       o2At2000: (b: string | number, lo: string | number, hi: string | number, r: string | number) =>
         `O2 バンク${b} 2000 rpm: ${lo}–${hi} V、${r} 回/10 秒（基準 5 回以上）`,
       warmReached: (m: string | number) => `暖機: ${m} 分で 82 °C（サーモスタット開弁）に到達`,
+      speedMissing: (s: string | number) =>
+        `車速信号なしで走行しているようです: ギア入り、スロットル開、1200 rpm 超で ${s} 秒間、車速 0。車速センサと配線を点検してください（コード 14）。「ギア入り」は P/N ビットによる判定で、まだ推定です`,
       warmPlateau: (c: string | number) => `水温が ${c} °C で止まり 5 分間上がらない — サーモスタット開弁温度（82 °C）未満`,
       warmNotReached: (a: string | number, b: string | number) => `暖機: ${a} → ${b} °C、記録中に 82 °C に達していません`,
       codesNone: () => "記録中に読んだコード: 異常なし",
@@ -281,7 +283,7 @@ export const ja: Dict = {
   },
   accel: {
     title: "加速テスト",
-    warning: "閉鎖された場所でのみ行い、公道では行わないでください。車速センサは分解能が低く、ユニットの車速の式もまだ GPS で確認していません（点検 → 車速）。結果は修理前後の比較の目安であり、正確な測定ではありません。",
+    warning: "閉鎖された場所でのみ行い、公道では行わないでください。車速センサは分解能が低いため（2 km/h 刻み、毎秒数回）、結果は修理前後の比較の目安であり、正確な測定ではありません。",
     corrected: (k: string) => `ホイール補正後の車速 ×${k}。`,
     from: "開始",
     to: "終了",
@@ -412,6 +414,7 @@ export const ja: Dict = {
   },
   viewChart: "グラフ",
   viewTacho: "タコメーター",
+  viewSpeedo: "スピードメーター",
   markPlaced: (m: string, at: string) => `マーク「${m}」— ${at}`,
   coldHint: "この基準値は暖機後のエンジン用です。冷却水温が 80 °C に達すると判定を始めます。",
   coldNote: (c: number) => `エンジンはまだ暖機されていません（冷却水温 ${c} °C）。「暖機後」の基準値は 80 °C から判定し、それまでは「暖機待ち」と表示します。`,
@@ -460,6 +463,7 @@ export const ja: Dict = {
   codesNote: `コードと検出条件は ${MANUAL} 138 ページによります。`,
   lampOn: "チェックランプ点灯",
   lampOff: "チェックランプは点灯しない",
+  lampUnknown: "チェックランプの点灯の有無は不明",
   units: { rpm: "rpm", V: "V", "°C": "°C", "km/h": "km/h", ms: "ms", "%": "%", raw: "", bits: "", "°BTDC": "° BTDC", gear: "", lever: "" },
   params: {
     rpm: "エンジン回転数",
@@ -514,6 +518,12 @@ export const ja: Dict = {
     "11": { name: "クランク角センサ", when: "エンジン運転中に 1° または 120° 信号が長時間入らない、または両者が一致しない", lamp: true },
     "12": { name: "エアフロメータ", when: "IG ON・エンジン停止で出力が長時間 4.9 V 超、または運転中に 0.1 V 未満", lamp: true },
     "13": { name: "水温センサ", when: "出力が長時間 4.8 V 超（断線）または 0.06 V 未満（短絡）", lamp: true },
+    "14": {
+      name: "車速センサ",
+      when: "走行中なのに車速センサからほぼ 0 km/h の信号が ECU に送られる。コネクタと配線（断線・短絡）、センサ本体を点検。",
+      lamp: null,
+      source: "日産 D22 整備書 EC 章（VG33E）p.EC-53。E50 整備書の表（p.138）にはこのコードはなく、ランプが点灯するかは資料から読み取れません。",
+    },
     "21": { name: "点火信号系統", when: "エンジン運転中に点火信号が一定時間入らない", lamp: true },
     "28": { name: "オーバーヒート", when: "正常な水温センサの出力が長時間 0.35 V 未満", lamp: true },
     "33": { name: "O2 センサ（左）", when: O2_WHEN, lamp: true },

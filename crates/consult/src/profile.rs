@@ -124,7 +124,8 @@ pub fn elgrand_e50() -> Profile {
             "rpm", "maf_b1", "coolant", "o2_b1", "o2_b2", "speed", "battery", "tps", "inj_b1", "inj_b2",
             "timing", "aac", "alpha_b1", "alpha_b2", "bits_13",
         ],
-        confirmed: &["tps"],
+        // speed: matched GPS while driving (owner, 2026-12-02).
+        confirmed: &["tps", "speed"],
         // docs/e50-reference.md: idle 760 rpm within 750 ± 50; MAF 0.29 V key-on and 1.36 V idle
         // against ≈0.3 / ≈1.3 V; bank 1 O2 swings 0.06–0.81 V as the manual describes.
         manual_consistent: &["rpm", "maf_b1", "o2_b1"],

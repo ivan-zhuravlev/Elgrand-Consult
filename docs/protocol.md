@@ -108,7 +108,7 @@ yet. The ECU can answer `FE` for registers it does not have.
 | 08 | Coolant temperature | x − 50 °C | 68–70 °C: plausible |
 | 09 | Front O2 voltage, bank 1 (PLMS: "LH") | x × 10 mV | switches 0.06–0.81 V at idle: agrees with [MAN] |
 | 0A | Front O2 voltage, bank 2 (PLMS: "RH") | x × 10 mV | flat 0.29–0.33 V at idle — see §8 |
-| 0B | Vehicle speed | x × 2 km/h | 0 standing |
+| 0B | Vehicle speed | x × 2 km/h | 0 standing; matched GPS while driving (owner, 2026-12-02) |
 | 0C | Battery voltage | x × 80 mV | 13.9 V idle, 11.0–11.5 V key-on: plausible, **unconfirmed** (multimeter) |
 | 0D | Throttle position sensor | x × 20 mV | 0.46 → 3.56 V over a pedal sweep: **confirmed**; [MAN] floored ≈4.4 V — re-check |
 | 11 | Intake air temperature | x − 50 °C | — |
@@ -206,6 +206,5 @@ order ([MAN] p. 195), listed in the app's Reference page.
 | Undocumented registers 3B, 3D–40, 43–47 | Probably self-diagnosis memory (see §6). Check: let a code be stored again and see whether they change from `55`. |
 | Does `C1` reset anything else? | Car, 2026-12-01: self-learning (registers 1C, 1D) unchanged across the clear (94 / 102); registers 3B–47 became `55`. |
 | Link restore after a pulled cable (§7a) | Car: pull the cable for 2–3 s during live data; the log page shows "link restored" and after how many seconds. |
-| Vehicle speed formula (register 0B) | Compare with GPS or the speedometer while driving. |
 | E50 reference values | Done for idle speed, timing, MAF, TPS, O2 from [MAN] — `docs/e50-reference.md`. |
 | A/T ECU over Consult (§9) | `EA` got no answer (2026-12-01). Next: try again with the exchange log on (0.13.3+ also logs what came back) — silence vs. other bytes. [MAN] p. 192 lists a CLK line for the A/T ECU; if it needs the Consult clock, an async USB cable may not be enough. |

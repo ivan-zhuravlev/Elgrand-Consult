@@ -1,6 +1,7 @@
 // Japanese for the reference data and checks, keyed by the English text (see tr() in i18n.ts).
 
 export const JA: Record<string, string> = {
+  "The speed formula (register 0B) matched GPS at the car. Check against GPS if the wheels are not the stock size: it gives the correction.": "車速の式（レジスタ 0B）は実車で GPS と一致しました。純正以外のサイズのホイールを付けている場合は GPS と比べてください。補正値がわかります。",
   "The speed from the unit (register 0B) has not been checked at the car yet: the formula comes from Consult tables. Check it against GPS — this also gives the correction for non-stock wheels.": "ユニットの車速（レジスタ 0B）はまだ実車で確認していません。式は Consult の資料によるものです。GPS と比べてください。純正以外のホイールの補正値もわかります。",
   "1. Against GPS": "1. GPS との比較",
   "Drive steadily for 3–5 seconds (40, 60 and 80 km/h are best); a passenger types the GPS speed from a phone and saves. The speedometer is worse for this — it has its own error.": "3〜5 秒一定速度で走行し（40・60・80 km/h が最適）、同乗者がスマートフォンの GPS 速度を入力して保存します。スピードメーターには独自の誤差があるため不向きです。",

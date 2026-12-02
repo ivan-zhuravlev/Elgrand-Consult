@@ -126,6 +126,8 @@ const ru = {
       o2At2000: (b: string | number, lo: string | number, hi: string | number, r: string | number) =>
         `O2 ряд ${b} на 2000: ${lo}–${hi} В, ${r} перекл./10 с (норма — 5 и больше)`,
       warmReached: (m: string | number) => `Прогрев: 82 °C (открытие термостата) через ${m} мин`,
+      speedMissing: (s: string | number) =>
+        `Похоже на движение без сигнала скорости: ${s} с в передаче, с открытым дросселем и оборотами выше 1200 — а скорость 0. Проверьте датчик скорости и его проводку (код 14); «в передаче» — по биту P/N, который пока считается предположительным`,
       warmPlateau: (c: string | number) => `Температура остановилась на ${c} °C и 5 мин не растёт — ниже открытия термостата (82 °C)`,
       warmNotReached: (a: string | number, b: string | number) => `Прогрев: ${a} → ${b} °C, до 82 °C запись не дошла`,
       codesNone: () => "Коды, прочитанные в записи: неисправностей нет",
@@ -282,7 +284,7 @@ const ru = {
   },
   accel: {
     title: "Замер разгона",
-    warning: "Только на закрытой площадке, не на дорогах общего пользования. Датчик скорости грубый, а формула скорости из блока ещё не сверена с GPS (вкладка «Проверки» → «Скорость»): результат — ориентир для сравнения «до и после», а не точный замер.",
+    warning: "Только на закрытой площадке, не на дорогах общего пользования. Датчик скорости грубый (шаг 2 км/ч, несколько показаний в секунду): результат — ориентир для сравнения «до и после», а не точный замер.",
     corrected: (k: string) => `Скорость с поправкой на колёса ×${k}.`,
     from: "от",
     to: "до",
@@ -413,6 +415,7 @@ const ru = {
   },
   viewChart: "График",
   viewTacho: "Тахометр",
+  viewSpeedo: "Спидометр",
   markPlaced: (m: string, at: string) => `метка «${m}» — ${at}`,
   coldHint: "Эта норма — для прогретого двигателя: проверка начнётся, когда охлаждающая жидкость дойдёт до 80 °C.",
   coldNote: (c: number) => `Двигатель ещё не прогрет: охлаждающая жидкость ${c} °C. Нормы «прогретый» проверяются с 80 °C — до этого рядом с ними написано «ждём прогрева».`,
@@ -462,6 +465,7 @@ const ru = {
   codesNote: "Коды и условия — по руководству Nissan Elgrand E50 («Автонавигатор», 2014), с. 138.",
   lampOn: "загорается лампа CHECK",
   lampOff: "лампа CHECK не загорается",
+  lampUnknown: "горит ли лампа CHECK — нет данных",
   units: { rpm: "об/мин", V: "В", "°C": "°C", "km/h": "км/ч", ms: "мс", "%": "%", raw: "", bits: "", "°BTDC": "° до ВМТ", gear: "", lever: "" } as Record<string, string>,
   params: {
     rpm: "Обороты",
@@ -516,6 +520,12 @@ const ru = {
     "11": { name: "Датчик положения коленвала", when: "При работе двигателя долго нет сигнала 1° или 120° либо они не согласуются", lamp: true },
     "12": { name: "Датчик массового расхода воздуха", when: "При включённом зажигании (мотор стоит) выход долго выше 4,9 В или при работе ниже 0,1 В", lamp: true },
     "13": { name: "Датчик температуры охлаждающей жидкости", when: "Выход долго выше 4,8 В (обрыв) или ниже 0,06 В (замыкание)", lamp: true },
+    "14": {
+      name: "Датчик скорости автомобиля",
+      when: "На ходу от датчика скорости в блок приходит почти 0 км/ч. Проверить разъём и проводку (обрыв или замыкание), сам датчик.",
+      lamp: null,
+      source: "Руководство Nissan D22, раздел EC (VG33E), с. EC-53. В таблице руководства E50 (с. 138) этого кода нет; горит ли лампа, в источнике не читается.",
+    },
     "21": { name: "Система зажигания", when: "При работе двигателя на какое-то время пропадает сигнал зажигания", lamp: true },
     "28": { name: "Перегрев двигателя", when: "Напряжение исправного датчика температуры ОЖ долго ниже 0,35 В", lamp: true },
     "33": { name: "Датчик кислорода, левая сторона", when: "При ОЖ 70–100 °C, 70–100 км/ч и 1800–2650 об/мин выход больше 45 с стоит между 0,2 и 0,4 В, или выше 2 В больше 5 с", lamp: true },
@@ -523,7 +533,7 @@ const ru = {
     "34": { name: "Датчик детонации", when: "Выход долго ниже 1 В или выше 4 В", lamp: false },
     "43": { name: "Датчик положения дроссельной заслонки", when: "На ходу выше 4 км/ч (не нейтраль) выход выше 4,7 В (обрыв) или ниже 0,6 В (замыкание)", lamp: true },
     "54": { name: "Сигнальная цепь АКП", when: "Неправильные сигналы DT1/DT2 от АКП при торможении или переключениях, обрыв или замыкание цепи", lamp: true },
-  } as Record<string, { name: string; when: string; lamp: boolean }>,
+  } as Record<string, CodeInfo>,
   errors: {
     port: "Не удалось открыть порт. Он занят другой программой или кабель отключён.",
     "no-answer": "ЭБУ не отвечает. Проверьте зажигание и разъём.",
@@ -544,6 +554,14 @@ const ru = {
 };
 
 type Dict = typeof ru;
+
+/// One engine fault code: `lamp` null when the source does not say; `source` when it is not the E50 manual.
+export interface CodeInfo {
+  name: string;
+  when: string;
+  lamp: boolean | null;
+  source?: string;
+}
 
 const en: Dict = {
   nav: { diag: "Diagnostics", recordings: "Recordings", report: "Report", reference: "Reference", log: "Log" },
@@ -665,6 +683,8 @@ const en: Dict = {
       o2At2000: (b: string | number, lo: string | number, hi: string | number, r: string | number) =>
         `O2 bank ${b} at 2000: ${lo}–${hi} V, ${r} swings/10 s (spec: 5 or more)`,
       warmReached: (m: string | number) => `Warm-up: 82 °C (thermostat opens) after ${m} min`,
+      speedMissing: (s: string | number) =>
+        `Looks like driving with no speed signal: ${s} s in gear, throttle open and above 1200 rpm — yet speed 0. Check the speed sensor and its wiring (code 14); "in gear" comes from the P/N bit, which is still an assumption`,
       warmPlateau: (c: string | number) => `Coolant stopped at ${c} °C and has not risen for 5 min — below the thermostat opening (82 °C)`,
       warmNotReached: (a: string | number, b: string | number) => `Warm-up: ${a} → ${b} °C, the recording did not reach 82 °C`,
       codesNone: () => "Codes read during the recording: no faults",
@@ -821,7 +841,7 @@ const en: Dict = {
   },
   accel: {
     title: "Acceleration test",
-    warning: "Closed area only, never on public roads. The speed sensor is coarse and the unit's speed formula has not been checked against GPS yet (Checks → Speed): use the result to compare before and after, not as a precise measurement.",
+    warning: "Closed area only, never on public roads. The speed sensor is coarse (2 km/h steps, a few readings per second): use the result to compare before and after, not as a precise measurement.",
     corrected: (k: string) => `Speed corrected for wheels ×${k}.`,
     from: "from",
     to: "to",
@@ -952,6 +972,7 @@ const en: Dict = {
   },
   viewChart: "Chart",
   viewTacho: "Tachometer",
+  viewSpeedo: "Speedometer",
   markPlaced: (m: string, at: string) => `mark "${m}" at ${at}`,
   coldHint: "This spec is for a warm engine: it is checked once the coolant reaches 80 °C.",
   coldNote: (c: number) => `The engine is not warm yet: coolant ${c} °C. "Warm" specs are checked from 80 °C; until then they show "warming up".`,
@@ -1001,6 +1022,7 @@ const en: Dict = {
   codesNote: "Codes and conditions from the Nissan Elgrand E50 service manual («Автонавигатор», 2014), p. 138.",
   lampOn: "CHECK lamp lights",
   lampOff: "CHECK lamp stays off",
+  lampUnknown: "whether the CHECK lamp lights is not known",
   units: { rpm: "rpm", V: "V", "°C": "°C", "km/h": "km/h", ms: "ms", "%": "%", raw: "", bits: "", "°BTDC": "° BTDC", gear: "", lever: "" },
   params: {
     rpm: "Engine speed",
@@ -1055,6 +1077,12 @@ const en: Dict = {
     "11": { name: "Crankshaft position sensor", when: "Engine running: no 1° or 120° signal for a long time, or the two do not agree", lamp: true },
     "12": { name: "Mass air flow sensor", when: "Key on, engine off: output above 4.9 V for a long time; engine running: below 0.1 V", lamp: true },
     "13": { name: "Coolant temperature sensor", when: "Output above 4.8 V (open) or below 0.06 V (short) for a long time", lamp: true },
+    "14": {
+      name: "Vehicle speed sensor",
+      when: "While driving, the speed sensor keeps sending almost 0 km/h. Check the connector and wiring (open or short) and the sensor itself.",
+      lamp: null,
+      source: "Nissan D22 service manual, section EC (VG33E), p. EC-53. The E50 manual table (p. 138) does not list this code; whether the lamp lights cannot be read in the source.",
+    },
     "21": { name: "Ignition system", when: "Engine running: the ignition signal is missing for a while", lamp: true },
     "28": { name: "Engine overheating", when: "Coolant sensor (working) output below 0.35 V for a long time", lamp: true },
     "33": { name: "Oxygen sensor, left side", when: "Coolant 70–100 °C, 70–100 km/h, 1800–2650 rpm: output stuck between 0.2 and 0.4 V for over 45 s, or above 2 V for over 5 s", lamp: true },

@@ -172,6 +172,25 @@ export function analyze(recording: LoadedRecording, manual: ManualSegment[] = []
     else findings.push({ level: "info", key: "warmNotReached", args: [Math.round(start), Math.round(max)], page: 111 });
   }
 
+  // Driving with no speed signal: in gear (not P/N), throttle open, engine pulling, speed 0.
+  // P/N is bit 2 of register 13 — an assumption that matched the car (2026-12-02), so this is
+  // reported as a sign, not a verdict. Code 14 is what the unit itself concludes.
+  if (by.speed && by.bits_13) {
+    let total = 0;
+    let first: number | null = null;
+    for (let i = 1; i < rpm.t.length; i++) {
+      const t = rpm.t[i];
+      const bits = valueAt(by.bits_13, t);
+      const speed = valueAt(by.speed, t);
+      if (bits === undefined || speed === undefined) continue;
+      if (speed === 0 && (bits & 4) === 0 && (bits & 1) === 0 && rpm.v[i] > 1200) {
+        total += Math.min(rpm.t[i] - rpm.t[i - 1], 1000);
+        first ??= t;
+      }
+    }
+    if (total >= 20_000 && first !== null) findings.push({ level: "bad", key: "speedMissing", args: [Math.round(total / 1000)], page: 143, at: [first, first + 1000] });
+  }
+
   // Codes read during the recording.
   const last = recording.codes[recording.codes.length - 1];
   if (last) {

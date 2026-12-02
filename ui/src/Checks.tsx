@@ -492,8 +492,8 @@ function SpeedCheck({ ctx, saved }: BodyProps) {
     <>
       <p className="step">
         {x(
-          "Скорость из блока (регистр 0B) на машине ещё не сверена: формула взята из таблиц Consult. Сверьте её с GPS — заодно получится поправка, если стоят колёса не штатного размера.",
-          "The speed from the unit (register 0B) has not been checked at the car yet: the formula comes from Consult tables. Check it against GPS — this also gives the correction for non-stock wheels.",
+          "Формула скорости (регистр 0B) совпала с GPS на машине. Сверка нужна, если стоят колёса не штатного размера: она даст поправку.",
+          "The speed formula (register 0B) matched GPS at the car. Check against GPS if the wheels are not the stock size: it gives the correction.",
         )[lang]}
       </p>
       <h4>{x("1. Сверка с GPS", "1. Against GPS")[lang]}</h4>

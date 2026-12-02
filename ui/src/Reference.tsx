@@ -84,7 +84,7 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
       code,
       name: { ru: c.name, en: c.name, ja: c.name },
       when: { ru: c.when, en: c.when, ja: c.when },
-      lamp: c.lamp ? ("on" as const) : ("off" as const),
+      lamp: c.lamp === null ? undefined : c.lamp ? ("on" as const) : ("off" as const),
     })),
     { code: "55", name: { ru: t.codesNone, en: t.codesNone, ja: t.codesNone } },
   ].sort((a, b) => a.code.localeCompare(b.code));

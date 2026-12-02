@@ -215,7 +215,7 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
                       <br />
                       <small>
                         {t.startsAgo(c.starts)}
-                        {describe(c.code) && <> · {describe(c.code)?.lamp ? t.lampOn : t.lampOff}</>}
+                        {describe(c.code) && <> · {describe(c.code)?.lamp === null ? t.lampUnknown : describe(c.code)?.lamp ? t.lampOn : t.lampOff}</>}
                         {describe(c.code) && <> · {describe(c.code)?.when}</>}
                       </small>
                     </td>

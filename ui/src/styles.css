@@ -2110,6 +2110,20 @@ table.pins td.num {
   stroke-width: 6;
 }
 
+.tacho-red {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 6;
+}
+
+.tacho-tick.red {
+  stroke: var(--red);
+}
+
+.tacho-num.red {
+  fill: var(--red);
+}
+
 .tacho-idle {
   fill: none;
   stroke: var(--navy);
