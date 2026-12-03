@@ -186,7 +186,7 @@ Source: [PLMS] A/T table; [MAN] p. 192 shows the E50 A/T ECU wired to the Consul
 | 03 | Fluid temperature sensor | x / 50 V ([MAN]: 20 °C ≈1.5 V, 80 °C ≈0.5 V) |
 | 04 | Battery | x × 0.08 V |
 | 06 | Engine speed | x × 32 rpm |
-| 08, 09, 0A | Switch bits | bit positions garbled in the source |
+| 08, 09, 0A | Switch bits | [PLMS v2 p. 4, as re-read 2026-12-03 — not checked on a car]: 08 — bit 7 kickdown, 6 closed throttle, 5 power shift, 4 wide-open throttle, 3 cruise OD cut, 2 cruise, 1 reverse, 0 OD; 09 — bit 3 hold, 2 overrun clutch solenoid, 1 shift solenoid B, 0 shift solenoid A; 0A — bit 7 P/N, 6 D, 5 "2", 4 "1" |
 | 0C | Gear | x + 1 |
 | 0D | Selector | 80 D, 81 2, 82 1, 83 N/P, 87 R |
 | 0E | Vehicle speed | km/h |
@@ -201,11 +201,11 @@ order ([MAN] p. 195), listed in the app's Reference page.
 
 | Question | How to check |
 |---|---|
-| Ignition timing formula (register 16) | Timing light at warm idle; compare with the raw value. |
+| Ignition timing formula (register 16) | Timing light at warm idle; compare with the raw value. Research 2026-12-03: no VG33E-specific formula published; other Nissan ECUs are reported to use 110 − x, 70 − x or 80 − x (forum), and ECUTalk / NIStune have a per-ECU timing offset setting. Several raw/timing-light pairs are needed to fix both offset and slope. |
 | Battery formula (register 0C) | Multimeter on the battery at the same moment. |
 | Which O2 is which (09, 0A) | Car, 2026-12-01: both switch (0–0.9 V; at 2000 rpm 8 and 9 switches in 10 s), so the earlier "bank 2 flat" is gone. Sides: the manual names left (terminal 55, code 33) and right (terminal 29, code 53); PLMS calls 0A "RH" — **unconfirmed**: back-probe terminals 55 and 29 at warm idle and compare. |
 | Undocumented registers 3B, 3D–40, 43–47 | Probably self-diagnosis memory (see §6). Check: let a code be stored again and see whether they change from `55`. |
 | Does `C1` reset anything else? | Car, 2026-12-01: self-learning (registers 1C, 1D) unchanged across the clear (94 / 102); registers 3B–47 became `55`. |
 | Link restore after a pulled cable (§7a) | Car: pull the cable for 2–3 s during live data; the log page shows "link restored" and after how many seconds. |
 | E50 reference values | Done for idle speed, timing, MAF, TPS, O2 from [MAN] — `docs/e50-reference.md`. |
-| A/T ECU over Consult (§9) | `EA` got no answer (2026-12-01). Next: try again with the exchange log on (0.13.3+ also logs what came back) — silence vs. other bytes. [MAN] p. 192 lists a CLK line for the A/T ECU; if it needs the Consult clock, an async USB cable may not be enough. |
+| A/T ECU over Consult (§9) | `EA` got no answer (2026-12-01). Next: try again with the exchange log on (0.13.3+ also logs what came back) — silence vs. other bytes. [MAN] p. 192 lists a CLK line for the A/T ECU; if it needs the Consult clock, an async USB cable may not be enough. Research 2026-12-03: the Hitachi HDM-3000 tool list says the E50 4-speed A/T is read over the old DDL1 link; one generic Nissan A/T capture (TECU, 2014, car unknown) answered `FF FF EA` only with the cable's RTS line on — the app does not set RTS, so this is a lead to try. |

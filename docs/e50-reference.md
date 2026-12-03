@@ -98,9 +98,12 @@ the other E50 engines are named but get no specs.
 | Part number | Engine | Frame / period | Source |
 |---|---|---|---|
 | 23710-VE460 | VG33E | 1999, 2WD | the reference car |
-| 23710-VE410, -VE411 | VG33E | E-ALE50 (2WD) 1997–1999; -VE411 also GF-ALE50 1999–2000 | Nissan EPC (amayama) |
-| 23710-VE400, -VE401 | VG33E | E-ALWE50 (4WD) 1997–1999; -VE401 also GF-ALWE50 1999–2000 | Nissan EPC (amayama) |
-| 23710-VG015 | VG33E | listed with -VE411, frame not shown in the excerpt | Nissan EPC (amayama) |
+| 23710-VE410 | VG33E | ALE50 (2WD) 05.1997–11.1997 | Nissan EPC (JDMCAT mirror) |
+| 23710-VE411 | VG33E | ALE50 (2WD) 11.1997–08.1999 | Nissan EPC (JDMCAT, amayama); used units |
+| 23710-VG015 | VG33E | ALE50 (2WD) 08.1999–08.2000 | Nissan EPC (JDMCAT); used units |
+| 23710-VE400 | VG33E | ALWE50 (4WD) 05.1997–11.1997 | Nissan EPC (JDMCAT) |
+| 23710-VE401 | VG33E | ALWE50 (4WD) 11.1997–08.1999 | Nissan EPC (JDMCAT, PartSouq by frame) |
+| 23710-VG005 | VG33E | ALWE50 (4WD) 08.1999–08.2000 | Nissan EPC (JDMCAT, Nengun) |
 | 23710-VE320 | QD32ETi | 2WD | E50 owners (chat), matches breakers' listings |
 | 23710-VG100, -VG102, -VG104 | ZD30DDTi | ATE50 (2WD) 08.1999–06.2000 | Nissan EPC (epc-data) |
 | 23710-VG110, -VG112, -VG114, -VG115, -VG117, -VG119, -VG123, -VG182 | ZD30DDTi | ATWE50 (4WD) 08.1999–2002 | Nissan EPC (epcdata) |

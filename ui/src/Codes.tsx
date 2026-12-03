@@ -16,6 +16,8 @@ interface Props {
   refCodes?: RefCode[];
   /// Note shown under the list instead of the generic one.
   note?: string;
+  /// ZD30DDTi: four-digit codes guessed from the byte, each nibble one blink group (a guess).
+  guessCodes?: RefCode[];
   t: Dict;
   lang: Lang;
   codes: FaultCode[] | null;
@@ -51,8 +53,18 @@ function WhatToCheck({ t, lang, code, latest, units }: { t: Dict; lang: Lang; co
   );
 }
 
-export function Codes({ at, generic = false, refCodes, note, t, lang, codes, busy, latest, units, onRead, onClear }: Props) {
+export function Codes({ at, generic = false, refCodes, note, guessCodes, t, lang, codes, busy, latest, units, onRead, onClear }: Props) {
   const ref = (code: string) => refCodes?.find((r) => r.code === code);
+  // "46" → "0406", "A3" → "1003": only a hypothesis from what a third-party scanner shows.
+  const guess = (code: string) => {
+    if (!guessCodes || code.length !== 2) return undefined;
+    const group = (ch: string) => {
+      const n = parseInt(ch, 16);
+      return Number.isNaN(n) ? "" : String(n).padStart(2, "0");
+    };
+    const four = group(code[0]) + group(code[1]);
+    return guessCodes.find((r) => r.code === four);
+  };
   const [confirming, setConfirming] = useState(false);
   const [cleared, setCleared] = useState<ClearResult | null>(null);
   const list = (c: FaultCode[]) => (c.length ? c.map((x) => x.code).join(", ") : t.clear.none);
@@ -134,6 +146,11 @@ export function Codes({ at, generic = false, refCodes, note, t, lang, codes, bus
                 {known(c.code) && <div className="code-when">{known(c.code)?.when}</div>}
                 {ref(c.code)?.when && <div className="code-when">{ref(c.code)?.when?.[lang]}</div>}
                 {ref(c.code)?.where && <div className="fine">{t.refWhere}: {ref(c.code)?.where?.[lang]}</div>}
+                {guess(c.code) && (
+                  <div className="fine unverified">
+                    {t.zd30Guess(guess(c.code)!.code, guess(c.code)!.name[lang])}
+                  </div>
+                )}
                 {known(c.code)?.source && <div className="fine">{known(c.code)?.source}</div>}
                 {!at && !generic && <WhatToCheck t={t} lang={lang} code={c.code} latest={latest} units={units} />}
               </div>

@@ -185,7 +185,7 @@ function MixtureCheck({ ctx }: BodyProps) {
             onSave={() =>
               ctx.save(
                 "mixture",
-                `${x("Обратная связь 2000 об/мин", "Feedback 2000 rpm")[lang]}: ${banks.map((id, i) => `${id === "o2_b1" ? "1" : "2"}=${counts[i]}`).join(", ")}`,
+                `${x("Обратная связь 2000 об/мин", "Feedback 2000 rpm")[lang]}: ${banks.map((id, i) => `${id === "o2_b1" ? "0x09" : "0x0A"}=${counts[i]}`).join(", ")}`,
                 Object.fromEntries(banks.map((id, i) => [id, counts[i]])),
               )
             }
@@ -393,7 +393,7 @@ function O2SideCheck({ ctx }: BodyProps) {
       {before && after && guess && (
         <div className="check-run">
           <span className="readout">
-            {x("Сильнее изменился", "Changed most")[lang]}: <b>{guess === "o2_b1" ? "0x09 (ряд 1)" : "0x0A (ряд 2)"}</b> →{" "}
+            {x("Сильнее изменился", "Changed most")[lang]}: <b>{guess === "o2_b1" ? "0x09" : "0x0A"}</b> →{" "}
             {side === "left" ? x("левая сторона", "left side")[lang] : x("правая сторона", "right side")[lang]}
           </span>
           <SaveButton

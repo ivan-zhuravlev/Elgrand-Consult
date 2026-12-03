@@ -323,6 +323,7 @@ pub const E50_VG33E_PARTS: &[&str] = &[
     "23710-VE410",
     "23710-VE411",
     "23710-VG015",
+    "23710-VG005",
 ];
 
 /// Elgrand E50 ECUs of the other engines: the engine is named, but there are no reference values
@@ -413,6 +414,10 @@ mod tests {
         // Catalogue VG33E numbers get the specs; the diesel units are named and read raw.
         assert_eq!(
             for_part_number(Some("23710-VE401"), &[], &[]).id,
+            "elgrand-e50-vg33e"
+        );
+        assert_eq!(
+            for_part_number(Some("23710-VG005"), &[], &[]).id,
             "elgrand-e50-vg33e"
         );
         let zd = for_part_number(Some("23710-VG123"), &[], &[]);

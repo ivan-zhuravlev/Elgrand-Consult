@@ -127,7 +127,7 @@ export function analyze(recording: LoadedRecording, manual: ManualSegment[] = []
       if (maf.length) findings.push({ level: "info", key: "maf2000", args: [mean(maf).toFixed(2)], page: 142, at });
     }
     if ((seg.state === "idle" || seg.state === "rpm2000") && seg.warm) {
-      for (const [id, bank] of [["o2_b1", 1], ["o2_b2", 2]] as const) {
+      for (const [id, bank] of [["o2_b1", "0x09"], ["o2_b2", "0x0A"]] as const) {
         const v = within(by[id], seg.t0, seg.t1);
         if (v.length === 0) continue;
         const rate = o2Swings(v) / tenths;
