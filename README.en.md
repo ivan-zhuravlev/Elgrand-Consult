@@ -92,14 +92,18 @@ log (Advanced → exchange log) — that is how its specs can be added.
 ## Where the files are
 
 `Documents\Elgrand Consult\`:
-- `Записи\` — recordings (`2026-11-30 17-48 Elgrand E50.ecrec`), CSV next to them; deleted recordings and
-  full copies of trimmed ones are in `Записи\Удалённые\`;
-- `Проверки.jsonl` — check results;
-- `Журналы обмена\` — exchange logs, if enabled under Advanced;
-- `журнал программы.txt` — the program log: connections, recordings, code clearing, errors and crashes in
+- `Recordings\` — recordings (`2026-11-30 17-48 Elgrand E50.ecrec`), CSV next to them; deleted recordings and
+  full copies of trimmed ones are in `Recordings\Deleted\`;
+- `checks.jsonl` — check results;
+- `Exchange logs\` — exchange logs, if enabled under Advanced;
+- `program log.txt` — the program log: connections, recordings, code clearing, errors and crashes in
   plain words, in the program's language, one block per start; opens in Notepad. The Log page shows the
   same with totals and filters;
-- `Для разработчика\` — zips made with "Pack files for the developer" (Recordings page).
+- `Developer archives\` — zips made with "Pack files for the developer" (Recordings page).
+
+Folder and file names are in English since 0.20.0. Russian-named folders and files from earlier versions
+(`Записи`, `Журналы обмена`, `Проверки.jsonl`…) are renamed and moved by the app on start; nothing is
+deleted or overwritten.
 
 ## Safety
 

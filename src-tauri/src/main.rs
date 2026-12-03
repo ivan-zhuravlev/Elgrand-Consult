@@ -14,6 +14,7 @@ fn main() {
         .manage(session::AppState::default())
         .setup(|app| {
             if let (Ok(docs), Ok(data)) = (files::app_dir(app.handle(), ""), app.path().app_data_dir()) {
+                files::migrate_names(&docs, &data);
                 applog::init(docs, data);
             }
             Ok(())

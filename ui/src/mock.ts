@@ -191,7 +191,7 @@ const isDemo = (file: string) => Object.values(DEMO_TITLE).some((t) => file.incl
 let recordings: RecordingInfo[] = [
   { file: "2026-11-30 17-48 Elgrand E50 — прогрев.ecrec", title: "прогрев", startedAt: "2026-11-30T17:48:03+07:00", durationMs: 240_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 812_000, cutOff: false, note: null, codes: ["21", "34"] },
   { file: "2026-11-30 17-21 Elgrand E50.ecrec", title: null, startedAt: "2026-11-30T17:21:40+07:00", durationMs: 95_000, simulated: false, partNumber: "23710-VE460", sizeBytes: 301_000, cutOff: true, note: null, codes: [] },
-  { file: "2026-11-30 16-02 Elgrand E50 (симулятор).ecrec", title: null, startedAt: "2026-11-30T16:02:11+07:00", durationMs: 30_000, simulated: true, partNumber: "23710-VE460", sizeBytes: 98_000, cutOff: false, note: null, codes: null },
+  { file: "2026-11-30 16-02 Elgrand E50 (simulator).ecrec", title: null, startedAt: "2026-11-30T16:02:11+07:00", durationMs: 30_000, simulated: true, partNumber: "23710-VE460", sizeBytes: 98_000, cutOff: false, note: null, codes: null },
 ];
 
 // A day at the car, as the program log would have it (from a real session, times kept).
@@ -228,7 +228,7 @@ export const mockBackend: Backend = {
       progressCbs.forEach((cb) => cb(p));
       await sleep(40);
     }
-    if (opts.unit === "at") return { ...atInfo, traceFile: opts.trace ? "2026-11-30 17-48 обмен.txt" : null };
+    if (opts.unit === "at") return { ...atInfo, traceFile: opts.trace ? "2026-11-30 17-48 exchange.txt" : null };
     // Preview of a diesel unit: ?ecu=diesel.
     if (new URLSearchParams(location.search).get("ecu") === "diesel") {
       const regs = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x21, 0x22, 0x23];
@@ -260,7 +260,7 @@ export const mockBackend: Backend = {
         traceFile: null,
       };
     }
-    return { ...info, simRecording: opts.simRecording, traceFile: opts.trace ? "2026-11-30 17-48 обмен.txt" : null };
+    return { ...info, simRecording: opts.simRecording, traceFile: opts.trace ? "2026-11-30 17-48 exchange.txt" : null };
   },
   async readCodes() {
     await sleep(200);
@@ -298,12 +298,12 @@ export const mockBackend: Backend = {
         }, 10_200),
       ];
     }
-    return record ? "2026-11-30 20-15 Elgrand E50 (симулятор).ecrec" : null;
+    return record ? "2026-11-30 20-15 Elgrand E50 (simulator).ecrec" : null;
   },
   async stopLive() {
     window.clearInterval(timer);
     glitchTimers.forEach((x) => window.clearTimeout(x));
-    return "2026-11-30 20-15 Elgrand E50 (симулятор).ecrec";
+    return "2026-11-30 20-15 Elgrand E50 (simulator).ecrec";
   },
   async addMark() {
     return performance.now() - start;
@@ -360,7 +360,7 @@ export const mockBackend: Backend = {
   async setLogLang() {},
   async saveLogTable() {
     await sleep(200);
-    return "журнал программы (таблица).csv";
+    return "program log (table).csv";
   },
   async saveCheck(check, summary, data) {
     checks.unshift({ at: new Date().toISOString(), check, summary, recording: null, data: data as Record<string, unknown> });

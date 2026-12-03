@@ -1,8 +1,8 @@
 //! The program log, kept two ways:
 //!
-//! * `Documents\Elgrand Consult\журнал программы.txt` — plain sentences in the interface language,
+//! * `Documents\Elgrand Consult\program log.txt` — plain sentences in the interface language,
 //!   one block per program start, so anyone can open it in Notepad and follow what happened;
-//! * `журнал.jsonl` in the app data folder — the same events as data, for the log screen in the app
+//! * `log.jsonl` in the app data folder — the same events as data, for the log screen in the app
 //!   (filters, totals, a table for Excel) and for the developer bundle.
 //!
 //! Both stay on the computer. Writing never fails loudly: a log must not break the program.
@@ -15,11 +15,11 @@ use std::sync::{Mutex, OnceLock};
 use chrono::{Datelike, Local, NaiveDate};
 use serde_json::{json, Value};
 
-pub const FILE: &str = "журнал программы.txt";
-const OLD: &str = "журнал программы (прошлый).txt";
-pub const DATA_FILE: &str = "журнал.jsonl";
-const DATA_OLD: &str = "журнал (прошлый).jsonl";
-const LANG_FILE: &str = "язык журнала.txt";
+pub const FILE: &str = "program log.txt";
+pub const OLD: &str = "program log (previous).txt";
+pub const DATA_FILE: &str = "log.jsonl";
+pub const DATA_OLD: &str = "log (previous).jsonl";
+pub const LANG_FILE: &str = "log language.txt";
 /// Past this size a log starts over; the previous one is kept once.
 const MAX_BYTES: u64 = 2 * 1024 * 1024;
 
@@ -467,18 +467,18 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
         "recordingDeleted" => {
             let file = s(f, "file").trim_end_matches(".ecrec");
             match lang {
-                Ru => format!("Запись «{file}» перенесена в «Записи\\Удалённые»"),
-                En => format!("Recording “{file}” moved to “Записи\\Удалённые” (deleted)"),
-                Ja => format!("記録「{file}」を「Записи\\Удалённые」（削除済み）へ移動"),
+                Ru => format!("Запись «{file}» перенесена в «Recordings\\Deleted»"),
+                En => format!("Recording “{file}” moved to “Recordings\\Deleted”"),
+                Ja => format!("記録「{file}」を「Recordings\\Deleted」へ移動"),
             }
         }
         "recordingTrimmed" => {
             let file = s(f, "file").trim_end_matches(".ecrec");
             let (a, b) = (n(f, "fromMs") / 1000.0, n(f, "toMs") / 1000.0);
             match lang {
-                Ru => format!("Запись «{file}» обрезана: оставлено с {a:.0} по {b:.0} с, полная копия — в «Записи\\Удалённые»"),
-                En => format!("Recording “{file}” trimmed to {a:.0}–{b:.0} s; the full copy is in “Записи\\Удалённые”"),
-                Ja => format!("記録「{file}」をトリミング（{a:.0}〜{b:.0} 秒）。元の記録は「Записи\\Удалённые」にあります"),
+                Ru => format!("Запись «{file}» обрезана: оставлено с {a:.0} по {b:.0} с, полная копия — в «Recordings\\Deleted»"),
+                En => format!("Recording “{file}” trimmed to {a:.0}–{b:.0} s; the full copy is in “Recordings\\Deleted”"),
+                Ja => format!("記録「{file}」をトリミング（{a:.0}〜{b:.0} 秒）。元の記録は「Recordings\\Deleted」にあります"),
             }
         }
         "unitsFound" => {

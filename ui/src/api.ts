@@ -166,7 +166,7 @@ export interface LoadedRecording {
   codes: { t: number; codes: FaultCode[] }[];
 }
 
-/// A saved guided check (Documents\\Elgrand Consult\\Проверки.jsonl).
+/// A saved guided check (Documents\\Elgrand Consult\\checks.jsonl).
 export interface CheckRecord {
   at: string;
   check: string;
@@ -208,9 +208,9 @@ export interface Backend {
   loadRecording(file: string): Promise<LoadedRecording>;
   renameRecording(file: string, title: string): Promise<string>;
   exportCsv(file: string): Promise<string>;
-  /// Moves a recording to Записи\Удалённые.
+  /// Moves a recording to Recordings\Deleted.
   deleteRecording(file: string): Promise<void>;
-  /// Keeps only the part fromMs..toMs; the full original goes to Записи\Удалённые.
+  /// Keeps only the part fromMs..toMs; the full original goes to Recordings\Deleted.
   trimRecording(file: string, fromMs: number, toMs: number): Promise<void>;
   openFolder(which: "recordings" | "traces" | "bundles" | "home"): Promise<void>;
   /// Tries the documented init bytes on the port and reports who answered.

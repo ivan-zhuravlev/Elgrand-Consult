@@ -120,5 +120,5 @@ ones). QD32ETi 4WD and VQ35DE (APE50, APWE50) numbers were not found. Unknown nu
 | Guided checks: idle speed, mixture feedback at 2000 rpm, throttle sensor sweep, base timing with a timing light (saves raw ↔ degrees points), battery against a multimeter, which O2 register is which side, compression with Consult as tachometer | Checks | 9, 138–144 |
 | Service specs, self-diagnosis without a scanner (CHK–IGN), ECU terminal table with search | Reference | 9, 111, 136–144 |
 
-Check results go to `Documents\Elgrand Consult\Проверки.jsonl` (one JSON object per line) and, while
+Check results go to `Documents\Elgrand Consult\checks.jsonl` (one JSON object per line) and, while
 recording, also into the recording as a mark.

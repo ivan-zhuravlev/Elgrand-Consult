@@ -1,5 +1,5 @@
 // Guided checks from the service manual. Each check watches live data for its conditions,
-// measures, and saves the result (Documents\Elgrand Consult\Проверки.jsonl, and a mark in the
+// measures, and saves the result (Documents\Elgrand Consult\checks.jsonl, and a mark in the
 // recording if one is running).
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";

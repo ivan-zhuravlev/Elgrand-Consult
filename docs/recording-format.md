@@ -2,12 +2,12 @@
 
 ## Where and how they are named
 
-`Documents\Elgrand Consult\Записи\`
+`Documents\Elgrand Consult\Recordings\`
 
 ```
 2026-11-30 17-48 Elgrand E50.ecrec                  live data from the car
-2026-11-30 17-48 Elgrand E50 (симулятор).ecrec      simulator, never mixed up with real data
-2026-11-30 17-48 Elgrand E50 — прогрев.ecrec        after renaming in the app
+2026-11-30 17-48 Elgrand E50 (simulator).ecrec      simulator, never mixed up with real data
+2026-11-30 17-48 Elgrand E50 — warm-up.ecrec        after renaming in the app
 ```
 
 Date and time first, so files sort chronologically in Explorer. Renaming only changes the part

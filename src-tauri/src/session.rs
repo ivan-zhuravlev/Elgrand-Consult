@@ -429,7 +429,7 @@ pub async fn connect(
     };
     let mut trace_file = None;
     if trace {
-        let name = format!("{} обмен.txt", Local::now().format("%Y-%m-%d %H-%M"));
+        let name = format!("{} exchange.txt", Local::now().format("%Y-%m-%d %H-%M"));
         let path = files::app_dir(&app, TRACES_DIR)?.join(&name);
         let file = File::create(&path).map_err(|e| ui_error("files", e.to_string()))?;
         link = Box::new(TraceLink::new(link, BufWriter::new(file)));
@@ -616,7 +616,7 @@ fn open_recorder(app: &AppHandle, s: &Session, plan: &Plan) -> CmdResult<Recorde
         &now.format("%Y-%m-%d").to_string(),
         &now.format("%H-%M").to_string(),
         vehicle_short,
-        s.simulated.then_some("симулятор"),
+        s.simulated.then_some("simulator"),
     );
     let dir = files::app_dir(app, RECORDINGS_DIR)?;
     // Two recordings in the same minute get " (2)", " (3)"… before the extension.

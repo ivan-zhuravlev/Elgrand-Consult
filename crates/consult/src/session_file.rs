@@ -630,8 +630,8 @@ mod tests {
             "2026-11-30 17-48 Elgrand E50.ecrec"
         );
         assert_eq!(
-            file_name("2026-11-30", "17-48", "Elgrand E50", Some("симулятор")),
-            "2026-11-30 17-48 Elgrand E50 (симулятор).ecrec"
+            file_name("2026-11-30", "17-48", "Elgrand E50", Some("simulator")),
+            "2026-11-30 17-48 Elgrand E50 (simulator).ecrec"
         );
         let base = base_of("2026-11-30 17-48 Elgrand E50 — прогрев.ecrec");
         assert_eq!(base, "2026-11-30 17-48 Elgrand E50");

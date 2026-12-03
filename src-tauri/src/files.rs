@@ -11,9 +11,87 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::session::{ui_error, CmdResult};
 
-pub const RECORDINGS_DIR: &str = "Записи";
-pub const TRACES_DIR: &str = "Журналы обмена";
-pub const BUNDLES_DIR: &str = "Для разработчика";
+pub const RECORDINGS_DIR: &str = "Recordings";
+pub const TRACES_DIR: &str = "Exchange logs";
+pub const BUNDLES_DIR: &str = "Developer archives";
+
+/// Folder and file names before 0.20.0 (Russian) → the English ones. Moved once at start.
+const OLD_DIRS: &[(&str, &str)] = &[
+    ("Записи", RECORDINGS_DIR),
+    ("Журналы обмена", TRACES_DIR),
+    ("Для разработчика", BUNDLES_DIR),
+];
+const OLD_FILES: &[(&str, &str)] = &[
+    ("Проверки.jsonl", CHECKS_FILE),
+    ("журнал программы.txt", crate::applog::FILE),
+    ("журнал программы (прошлый).txt", crate::applog::OLD),
+    ("журнал программы (таблица).csv", LOG_TABLE),
+];
+const OLD_DATA_FILES: &[(&str, &str)] = &[
+    ("журнал.jsonl", crate::applog::DATA_FILE),
+    ("журнал (прошлый).jsonl", crate::applog::DATA_OLD),
+    ("язык журнала.txt", crate::applog::LANG_FILE),
+];
+/// Parts of file names: recordings, their copies and exchange logs.
+const OLD_NAME_PARTS: &[(&str, &str)] = &[
+    (" (симулятор)", " (simulator)"),
+    (" (до обрезки)", " (before trim)"),
+    (" обмен.txt", " exchange.txt"),
+];
+
+/// Moves `old` to `new`. If both are folders, moves what is inside and removes `old` when empty.
+/// If both are files, `old` is left alone — nothing is overwritten.
+fn move_merge(old: &Path, new: &Path) {
+    if !old.exists() {
+        return;
+    }
+    if !new.exists() {
+        let _ = fs::rename(old, new);
+        return;
+    }
+    if old.is_dir() && new.is_dir() {
+        if let Ok(entries) = fs::read_dir(old) {
+            for e in entries.flatten() {
+                move_merge(&e.path(), &new.join(e.file_name()));
+            }
+        }
+        let _ = fs::remove_dir(old);
+    }
+}
+
+/// Renames files in `dir` whose names hold an old Russian part.
+fn rename_parts(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let mut new_name = name.clone();
+        for (old, new) in OLD_NAME_PARTS {
+            new_name = new_name.replace(old, new);
+        }
+        if new_name != name {
+            move_merge(&e.path(), &dir.join(new_name));
+        }
+    }
+}
+
+/// Brings folders and files written before 0.20.0 to the English names. `base` is
+/// `Documents\Elgrand Consult`, `data` the app data folder. Safe to run every start.
+pub fn migrate_names(base: &Path, data: &Path) {
+    for (old, new) in OLD_DIRS {
+        move_merge(&base.join(old), &base.join(new));
+    }
+    let recordings = base.join(RECORDINGS_DIR);
+    move_merge(&recordings.join("Удалённые"), &recordings.join(DELETED_DIR));
+    for (old, new) in OLD_FILES {
+        move_merge(&base.join(old), &base.join(new));
+    }
+    for (old, new) in OLD_DATA_FILES {
+        move_merge(&data.join(old), &data.join(new));
+    }
+    rename_parts(&recordings);
+    rename_parts(&recordings.join(DELETED_DIR));
+    rename_parts(&base.join(TRACES_DIR));
+}
 
 /// `Documents\Elgrand Consult\<sub>`, created if missing.
 pub fn app_dir(app: &AppHandle, sub: &str) -> CmdResult<PathBuf> {
@@ -252,9 +330,9 @@ pub fn store_codes_seen(recording: &Path, codes: Vec<String>) {
     let _ = write_meta(recording, &meta);
 }
 
-pub const DELETED_DIR: &str = "Удалённые";
+pub const DELETED_DIR: &str = "Deleted";
 
-/// A free name in `Записи\Удалённые\` for `name` (adds " (2)", " (3)"… if taken).
+/// A free name in `Recordings\Deleted\` for `name` (adds " (2)", " (3)"… if taken).
 fn deleted_target(app: &AppHandle, name: &str) -> CmdResult<PathBuf> {
     let dir = app_dir(app, RECORDINGS_DIR)?.join(DELETED_DIR);
     fs::create_dir_all(&dir).map_err(|e| ui_error("files", e.to_string()))?;
@@ -275,7 +353,7 @@ fn not_recording_now(state: &crate::session::AppState, file: &str) -> CmdResult<
     Ok(())
 }
 
-/// Moves a recording with its note and CSV to `Записи\Удалённые\`: out of the list, but not
+/// Moves a recording with its note and CSV to `Recordings\Deleted\`: out of the list, but not
 /// gone — the user can move it back in Explorer.
 #[tauri::command]
 pub async fn delete_recording(
@@ -298,7 +376,7 @@ pub async fn delete_recording(
 }
 
 /// Keeps only `from_ms`..`to_ms` of a recording. The full original goes to
-/// `Записи\Удалённые\` first, so nothing is lost by a wrong cut.
+/// `Recordings\Deleted\` first, so nothing is lost by a wrong cut.
 #[tauri::command]
 pub async fn trim_recording(
     app: AppHandle,
@@ -319,7 +397,7 @@ pub async fn trim_recording(
         cut.header.started_at = shifted.to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     }
     let stem = file.strip_suffix(&format!(".{EXTENSION}")).unwrap_or(&file);
-    let backup = deleted_target(&app, &format!("{stem} (до обрезки).{EXTENSION}"))?;
+    let backup = deleted_target(&app, &format!("{stem} (before trim).{EXTENSION}"))?;
     fs::copy(&path, &backup).map_err(|e| ui_error("files", e.to_string()))?;
     let mut meta = read_meta(&path);
     let _ = write_meta(&backup, &meta);
@@ -383,7 +461,7 @@ pub async fn export_csv(app: AppHandle, file: String) -> CmdResult<String> {
         .unwrap_or_default())
 }
 
-pub const LOG_TABLE: &str = "журнал программы (таблица).csv";
+pub const LOG_TABLE: &str = "program log (table).csv";
 
 /// Saves the log screen's table (built by the interface in its language) next to the program log
 /// and shows it in Explorer. The name is fixed, so the interface cannot write anywhere else.
@@ -416,9 +494,9 @@ pub fn simulator_source(app: &AppHandle, file: &str) -> CmdResult<Session> {
     read_session(app, file)
 }
 
-pub const CHECKS_FILE: &str = "Проверки.jsonl";
+pub const CHECKS_FILE: &str = "checks.jsonl";
 
-/// Appends a guided check result to `Documents\Elgrand Consult\Проверки.jsonl`.
+/// Appends a guided check result to `Documents\Elgrand Consult\checks.jsonl`.
 pub fn append_check(app: &AppHandle, line: &serde_json::Value) -> CmdResult<()> {
     use std::io::Write;
     let path = app_dir(app, "")?.join(CHECKS_FILE);
@@ -444,7 +522,7 @@ pub async fn list_checks(app: AppHandle) -> CmdResult<Vec<serde_json::Value>> {
 }
 
 /// Packs everything the app keeps (recordings, notes, exchange logs, checks, the program log, the
-/// register cache) plus `info.txt` into one zip in `Для разработчика\`, for the user to send.
+/// register cache) plus `info.txt` into one zip in `Developer archives\`, for the user to send.
 /// Nothing leaves the computer by itself.
 #[tauri::command]
 pub async fn export_bundle(app: AppHandle) -> CmdResult<String> {
@@ -516,5 +594,63 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<(PathBuf, String)>) {
                 .join("/");
             out.push((path, inside));
         }
+    }
+}
+
+#[cfg(test)]
+mod migrate_tests {
+    use super::*;
+
+    #[test]
+    fn old_russian_names_move_to_english() {
+        let root = std::env::temp_dir().join(format!("ec-migrate-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let base = root.join("Elgrand Consult");
+        let data = root.join("data");
+        fs::create_dir_all(base.join("Записи").join("Удалённые")).expect("test files");
+        fs::create_dir_all(base.join("Журналы обмена")).expect("test files");
+        fs::create_dir_all(&data).expect("test files");
+        fs::write(
+            base.join("Записи/2026-11-30 17-48 Elgrand E50 (симулятор).ecrec"),
+            "r",
+        )
+        .expect("test files");
+        fs::write(
+            base.join("Записи/2026-11-30 17-48 Elgrand E50 (симулятор).meta.json"),
+            "{}",
+        )
+        .expect("test files");
+        fs::write(base.join("Записи/Удалённые/a (до обрезки).ecrec"), "d").expect("test files");
+        fs::write(base.join("Журналы обмена/2026-11-30 17-48 обмен.txt"), "t").expect("test files");
+        fs::write(base.join("Проверки.jsonl"), "c").expect("test files");
+        fs::write(base.join("журнал программы.txt"), "l").expect("test files");
+        fs::write(data.join("журнал.jsonl"), "j").expect("test files");
+        // A folder already made by the new version: contents are merged, nothing overwritten.
+        fs::create_dir_all(base.join(RECORDINGS_DIR)).expect("test files");
+        fs::write(base.join(RECORDINGS_DIR).join("new.ecrec"), "n").expect("test files");
+
+        migrate_names(&base, &data);
+
+        let rec = base.join(RECORDINGS_DIR);
+        assert!(rec
+            .join("2026-11-30 17-48 Elgrand E50 (simulator).ecrec")
+            .is_file());
+        assert!(rec
+            .join("2026-11-30 17-48 Elgrand E50 (simulator).meta.json")
+            .is_file());
+        assert!(rec.join("new.ecrec").is_file());
+        assert!(rec.join(DELETED_DIR).join("a (before trim).ecrec").is_file());
+        assert!(base
+            .join(TRACES_DIR)
+            .join("2026-11-30 17-48 exchange.txt")
+            .is_file());
+        assert!(base.join(CHECKS_FILE).is_file());
+        assert!(base.join(crate::applog::FILE).is_file());
+        assert!(data.join(crate::applog::DATA_FILE).is_file());
+        assert!(!base.join("Записи").exists() && !base.join("Журналы обмена").exists());
+        // Running again changes nothing.
+        migrate_names(&base, &data);
+        assert!(rec.join("new.ecrec").is_file());
+        let _ = fs::remove_dir_all(&root);
     }
 }
