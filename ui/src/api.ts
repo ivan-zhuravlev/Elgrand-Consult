@@ -60,6 +60,7 @@ export interface ConnectOptions {
   trace: boolean;
   /// Part numbers the user marked as VG33E.
   vg33eParts?: string[];
+  vq35deParts?: string[];
   /// Registers added in the advanced section, read as raw bytes.
   extraRegs?: number[];
 }
@@ -76,6 +77,8 @@ export interface ConnectInfo {
   engine: string;
   /// False: an engine ECU without a profile (not a known VG33E) — no reference values.
   recognized: boolean;
+  /// A diesel E50 unit (QD32ETi, ZD30DDTi): registers are shown raw, without names.
+  diesel?: boolean;
   manual: string;
   params: ParamInfo[];
   missing: string[];

@@ -732,6 +732,16 @@ td .bit {
   font-size: 18px;
 }
 
+.reg small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tables.one {
+  grid-template-columns: 1fr;
+}
+
 /* Fault codes */
 
 .code-list {
@@ -3096,4 +3106,23 @@ label.tyre input {
 }
 .adv-extra li button {
   margin-left: 6px;
+}
+
+.ref-grid.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ref-engines {
+  align-items: center;
+  margin: 8px 0 4px;
+}
+
+.ref-engines .label {
+  margin-right: 4px;
+}
+
+.row-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

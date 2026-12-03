@@ -274,6 +274,45 @@ pub fn generic_engine() -> Profile {
 }
 
 pub const GENERIC_ENGINE: &str = "generic-engine";
+pub const VQ35DE_ENGINE: &str = "elgrand-e50-vq35de";
+
+/// A part number the user marked as VQ35DE. Petrol registers from the generic Nissan table under
+/// their names; the manual's VQ35DE chapter gives only ECU pin voltages, not data-monitor values,
+/// so there are no references and none of the VG33E ones. Timing stays raw, as in the generic one.
+pub fn vq35de() -> Profile {
+    Profile {
+        id: VQ35DE_ENGINE,
+        vehicle: "Nissan Elgrand E50",
+        engine: "VQ35DE",
+        ..generic_engine()
+    }
+}
+pub const DIESEL_ENGINE: &str = "diesel-engine";
+
+/// Diesel E50 units (QD32ETi, ZD30DDTi). They answer Consult I like the petrol ones, but their
+/// registers carry other signals (fuel temperature, control sleeve, needle lift…) and no map for
+/// them is published. So every register of the petrol table is read and shown as a raw byte,
+/// never under a petrol name. The user can name them in the advanced section.
+pub fn diesel_engine(engine: &'static str) -> Profile {
+    let mut regs: Vec<u8> = params::engine()
+        .iter()
+        .flat_map(|p| p.regs.iter().copied())
+        .collect();
+    regs.sort_unstable();
+    regs.dedup();
+    Profile {
+        id: DIESEL_ENGINE,
+        vehicle: "Nissan Elgrand E50",
+        engine,
+        part_numbers: &[],
+        params: regs.into_iter().map(Param::raw).collect(),
+        fast: &[],
+        confirmed: &[],
+        manual_consistent: &[],
+        references: Vec::new(),
+        bits: &[],
+    }
+}
 
 /// Elgrand E50 VG33E engine ECUs. VE460: the reference car. The rest: Nissan parts catalogue (EPC),
 /// frames E-/GF-ALE50 and E-/GF-ALWE50 — see docs/e50-reference.md.
@@ -304,17 +343,15 @@ pub const E50_OTHER_PARTS: &[(&str, &str)] = &[
 ];
 
 /// The VG33E profile for its known part numbers (built in, plus any the user marked as VG33E),
-/// the generic one otherwise.
-pub fn for_part_number(part_number: Option<&str>, user_vg33e: &[String]) -> Profile {
+/// the VQ35DE one for numbers the user marked as VQ35DE, the diesel one for the catalogue diesel
+/// numbers, the generic one otherwise.
+pub fn for_part_number(part_number: Option<&str>, user_vg33e: &[String], user_vq35de: &[String]) -> Profile {
     let e50 = elgrand_e50();
     match part_number {
         Some(pn) if e50.part_numbers.contains(&pn) || user_vg33e.iter().any(|u| u == pn) => e50,
+        Some(pn) if user_vq35de.iter().any(|u| u == pn) => vq35de(),
         Some(pn) => match E50_OTHER_PARTS.iter().find(|(p, _)| *p == pn) {
-            Some(&(_, engine)) => Profile {
-                vehicle: "Nissan Elgrand E50",
-                engine,
-                ..generic_engine()
-            },
+            Some(&(_, engine)) => diesel_engine(engine),
             None => generic_engine(),
         },
         None => generic_engine(),
@@ -327,27 +364,64 @@ mod tests {
     use crate::ecu::MAX_REGISTERS;
 
     #[test]
-    fn unknown_part_numbers_get_no_vg33e_references() {
-        assert_eq!(for_part_number(Some("23710-VE460"), &[]).id, "elgrand-e50-vg33e");
-        assert_eq!(for_part_number(Some("23710-XX000"), &[]).id, GENERIC_ENGINE);
-        assert_eq!(for_part_number(None, &[]).id, GENERIC_ENGINE);
+    fn user_marked_vq35de_gets_no_vg33e_references() {
+        let p = for_part_number(Some("23710-XX111"), &[], &["23710-XX111".into()]);
         assert_eq!(
-            for_part_number(Some("23710-XX000"), &["23710-XX000".into()]).id,
+            (p.id, p.engine, p.vehicle),
+            (VQ35DE_ENGINE, "VQ35DE", "Nissan Elgrand E50")
+        );
+        assert!(p.references.is_empty() && p.confirmed.is_empty());
+        assert_eq!(p.param("timing").map(|t| t.unit), Some("raw"));
+        // A VG33E mark wins if a number was marked both ways.
+        let both = for_part_number(
+            Some("23710-XX111"),
+            &["23710-XX111".into()],
+            &["23710-XX111".into()],
+        );
+        assert_eq!(both.id, "elgrand-e50-vg33e");
+    }
+
+    #[test]
+    fn diesel_units_get_raw_registers_only() {
+        let p = for_part_number(Some("23710-VE320"), &[], &[]);
+        assert_eq!((p.id, p.engine), (DIESEL_ENGINE, "QD32ETi"));
+        assert!(!p.params.is_empty());
+        assert!(p
+            .params
+            .iter()
+            .all(|x| x.id.starts_with("reg_") && x.regs.len() == 1));
+        assert!(p.references.is_empty());
+        assert_eq!(for_part_number(Some("23710-VG100"), &[], &[]).engine, "ZD30DDTi");
+    }
+
+    #[test]
+    fn unknown_part_numbers_get_no_vg33e_references() {
+        assert_eq!(
+            for_part_number(Some("23710-VE460"), &[], &[]).id,
+            "elgrand-e50-vg33e"
+        );
+        assert_eq!(for_part_number(Some("23710-XX000"), &[], &[]).id, GENERIC_ENGINE);
+        assert_eq!(for_part_number(None, &[], &[]).id, GENERIC_ENGINE);
+        assert_eq!(
+            for_part_number(Some("23710-XX000"), &["23710-XX000".into()], &[]).id,
             "elgrand-e50-vg33e"
         );
         let g = generic_engine();
         assert!(g.references.is_empty() && g.confirmed.is_empty() && g.manual_consistent.is_empty());
         assert_eq!(g.param("timing").map(|t| t.unit), Some("raw"));
         assert_eq!(g.vehicle, "Nissan");
-        // Catalogue VG33E numbers get the specs; other E50 engines are named but get none.
-        assert_eq!(for_part_number(Some("23710-VE401"), &[]).id, "elgrand-e50-vg33e");
-        let zd = for_part_number(Some("23710-VG123"), &[]);
+        // Catalogue VG33E numbers get the specs; the diesel units are named and read raw.
+        assert_eq!(
+            for_part_number(Some("23710-VE401"), &[], &[]).id,
+            "elgrand-e50-vg33e"
+        );
+        let zd = for_part_number(Some("23710-VG123"), &[], &[]);
         assert_eq!(
             (zd.id, zd.engine, zd.vehicle),
-            (GENERIC_ENGINE, "ZD30DDTi", "Nissan Elgrand E50")
+            (DIESEL_ENGINE, "ZD30DDTi", "Nissan Elgrand E50")
         );
         assert!(zd.references.is_empty());
-        assert_eq!(for_part_number(Some("23710-VE320"), &[]).engine, "QD32ETi");
+        assert_eq!(for_part_number(Some("23710-VE320"), &[], &[]).engine, "QD32ETi");
     }
 
     #[test]

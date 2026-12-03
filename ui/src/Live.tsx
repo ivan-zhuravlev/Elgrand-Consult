@@ -29,6 +29,18 @@ interface Props {
   onStart(): void;
   onStop(): void;
   onDrive?(): void;
+  /// Diesel unit: every register is raw, shown with hex and bits.
+  diesel?: boolean;
+}
+
+function RegBits({ value }: { value: number | undefined }) {
+  if (value === undefined || !Number.isInteger(value) || value < 0 || value > 255) return <small>&nbsp;</small>;
+  const b = value.toString(2).padStart(8, "0");
+  return (
+    <small className="num">
+      0x{value.toString(16).toUpperCase().padStart(2, "0")} · {b.slice(0, 4)} {b.slice(4)}
+    </small>
+  );
 }
 
 const WINDOW_MS = 30_000;
@@ -523,8 +535,8 @@ export function Live(props: Props) {
       </div>
 
       {(slow.length > 0 || unknown.length > 0) && (
-      <div className="tables">
-        <section>
+      <div className={slow.length > 0 ? "tables" : "tables one"}>
+        {slow.length > 0 && <section>
           <h3 className="band-title">
             <span>{t.slowTitle}</span>
             <small>{t.slowHint}</small>
@@ -545,17 +557,18 @@ export function Live(props: Props) {
               ))}
             </tbody>
           </table>
-        </section>
+        </section>}
         <section>
           <h3 className="band-title">
-            <span>{t.unknownTitle}</span>
-            <small>{t.unknownHint}</small>
+            <span>{props.diesel ? t.dieselRegsTitle : t.unknownTitle}</span>
+            <small>{props.diesel ? t.dieselRegsHint : t.unknownHint}</small>
           </h3>
           <div className="regs">
             {unknown.map((p) => (
               <div key={p.id} className="reg">
                 <span>0x{p.id.slice(4)}</span>
                 <b className="num">{formatValue(p.id, latest[p.id])}</b>
+                <RegBits value={latest[p.id]} />
               </div>
             ))}
           </div>

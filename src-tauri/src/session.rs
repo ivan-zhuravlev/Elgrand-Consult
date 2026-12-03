@@ -188,6 +188,8 @@ pub struct ConnectInfo {
     engine: &'static str,
     /// False for an engine ECU the program has no profile for: no reference values are shown.
     recognized: bool,
+    /// A diesel E50 unit: registers are shown raw, codes from the QD32ETi table.
+    diesel: bool,
     manual: &'static str,
     params: Vec<ParamInfo>,
     missing: Vec<String>,
@@ -391,6 +393,7 @@ pub async fn connect(
     full_check: bool,
     trace: bool,
     vg33e_parts: Option<Vec<String>>,
+    vq35de_parts: Option<Vec<String>>,
     extra_regs: Option<Vec<u8>>,
 ) -> CmdResult<ConnectInfo> {
     let at = unit.as_deref() == Some("at");
@@ -468,7 +471,11 @@ pub async fn connect(
     let profile = if at {
         consult::profile::elgrand_e50_at()
     } else {
-        for_part_number(part_number.as_deref(), &vg33e_parts.unwrap_or_default())
+        for_part_number(
+            part_number.as_deref(),
+            &vg33e_parts.unwrap_or_default(),
+            &vq35de_parts.unwrap_or_default(),
+        )
     };
 
     let all: BTreeSet<u8> = profile
@@ -526,7 +533,13 @@ pub async fn connect(
         part_number: part_number.clone(),
         vehicle: profile.vehicle,
         engine: profile.engine,
-        recognized: profile.id != consult::profile::GENERIC_ENGINE,
+        recognized: ![
+            consult::profile::GENERIC_ENGINE,
+            consult::profile::DIESEL_ENGINE,
+            consult::profile::VQ35DE_ENGINE,
+        ]
+        .contains(&profile.id),
+        diesel: profile.id == consult::profile::DIESEL_ENGINE,
         manual: consult::profile::E50_MANUAL,
         params: params
             .iter()

@@ -12,10 +12,18 @@ import {
   FOURWD_CODES,
   FOURWD_NOTES,
   FOURWD_STEPS,
+  ENGINE_NOTES,
   PINS,
+  QD32_PINS,
+  QD32_SPECS,
   SELF_DIAG,
   SPECS,
+  VQ35_PINS,
+  ZD30_PINS,
+  ZD30_SPECS,
+  type EngineKey,
   type Pin,
+  type Spec,
 } from "./manual";
 
 function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }) {
@@ -76,9 +84,25 @@ export function PinTable({ t, lang, pins }: { t: Dict; lang: Lang; pins: Pin[] }
   );
 }
 
-export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
+const ENGINE_KEYS: EngineKey[] = ["vg33e", "vq35de", "qd32eti", "zd30ddti"];
+const ENGINE_DATA: Record<EngineKey, { specs: Spec[]; pins: Pin[] }> = {
+  vg33e: { specs: SPECS, pins: PINS },
+  vq35de: { specs: [], pins: VQ35_PINS },
+  qd32eti: { specs: QD32_SPECS, pins: QD32_PINS },
+  zd30ddti: { specs: ZD30_SPECS, pins: ZD30_PINS },
+};
+
+/// Reference section for the connected engine's name, VG33E otherwise.
+export function engineKey(engine: string | undefined): EngineKey {
+  const e = (engine ?? "").toUpperCase();
+  return e.startsWith("VQ35") ? "vq35de" : e.startsWith("QD32") ? "qd32eti" : e.startsWith("ZD30") ? "zd30ddti" : "vg33e";
+}
+
+export function Reference({ t, lang, engine }: { t: Dict; lang: Lang; engine?: string }) {
   const [q, setQ] = useState("");
-  const [codeSet, setCodeSet] = useState<"vg33e" | "qd32eti" | "abs">("vg33e");
+  const [eng, setEng] = useState<EngineKey>(() => engineKey(engine));
+  const data = ENGINE_DATA[eng];
+  const [codeSet, setCodeSet] = useState<"vg33e" | "qd32eti" | "abs">(() => (engineKey(engine) === "qd32eti" ? "qd32eti" : "vg33e"));
   const vg33e: RefCode[] = [
     ...Object.entries(t.codes).map(([code, c]) => ({
       code,
@@ -90,27 +114,36 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
   ].sort((a, b) => a.code.localeCompare(b.code));
   const pins = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return PINS;
-    return PINS.filter(
+    if (!s) return data.pins;
+    return data.pins.filter(
       (p) =>
         p.pins.split(/[,/ ]+/).includes(s) ||
         p.name.ru.toLowerCase().includes(s) ||
         p.name.en.toLowerCase().includes(s) ||
         (p.params ?? []).some((id) => paramName(t, id).toLowerCase().includes(s)),
     );
-  }, [q, t]);
+  }, [q, t, data]);
 
   return (
     <div className="reference">
       <p className="fine">{t.refSource}</p>
-      <div className="ref-grid">
-        <section>
+      <div className="seg ref-engines">
+        <span className="label">{t.refEngine}</span>
+        {ENGINE_KEYS.map((k) => (
+          <button key={k} className={eng === k ? "chip on" : "chip"} onClick={() => setEng(k)}>
+            {t.refEngines[k]}
+          </button>
+        ))}
+      </div>
+      {eng !== "vg33e" && <p className="fine">{ENGINE_NOTES[eng][lang]}</p>}
+      <div className={eng === "vg33e" ? "ref-grid" : "ref-grid one"}>
+        {data.specs.length > 0 && <section>
           <h3 className="band-title">
             <span>{t.refSpecs}</span>
           </h3>
           <table className="specs">
             <tbody>
-              {SPECS.map((s, i) => (
+              {data.specs.map((s, i) => (
                 <tr key={i}>
                   <td>{s.name[lang]}</td>
                   <td className="num">
@@ -121,8 +154,8 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
               ))}
             </tbody>
           </table>
-        </section>
-        <section>
+        </section>}
+        {eng === "vg33e" && <section>
           <h3 className="band-title">
             <span>{t.refSelfDiag}</span>
             <small>{t.page(138)}</small>
@@ -132,7 +165,7 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
               <li key={i}>{s[lang]}</li>
             ))}
           </ol>
-        </section>
+        </section>}
       </div>
       <section className="ref-codes">
         <h3 className="band-title">
@@ -158,7 +191,9 @@ export function Reference({ t, lang }: { t: Dict; lang: Lang }) {
 
       <section>
         <h3 className="band-title">
-          <span>{t.refPins}</span>
+          <span>
+            {t.refPins} · {t.refEngines[eng]}
+          </span>
           <small>{t.refPinsHint}</small>
         </h3>
         <input className="pin-search" value={q} placeholder={t.refSearch} onChange={(e) => setQ(e.target.value)} />

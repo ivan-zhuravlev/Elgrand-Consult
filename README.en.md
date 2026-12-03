@@ -23,7 +23,7 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 | Engine | What works |
 |---|---|
 | **VG33E** — reference | Everything: checked on a car, service-manual specs, code descriptions, guided checks, automatic analysis |
-| VQ35DE, QD32ETi, ZD30DDTi | Not checked on a car yet. If the ECU uses the 14-pin Consult connector, the app should read the part number, the codes (as numbers) and live data — every parameter the ECU reports, without specs. QD32ETi codes are listed in Reference |
+| VQ35DE, QD32ETi, ZD30DDTi | Not checked on a car yet. If the ECU uses the 14-pin Consult connector, the app should read the part number, the codes (as numbers) and live data without specs. The diesels (QD32ETi, ZD30DDTi) are recognised by part number and their registers are shown undecoded: there is no register map for them. A VQ35DE part number can be marked by hand. ECU pin voltages for all four engines and diesel idle speeds are in Reference, as are the QD32ETi codes |
 
 **Other Nissans with Consult I.** The app speaks the generic Consult I protocol, so it should also
 work with the engine ECU of other Nissan and Infiniti cars that have the grey 14-pin Consult
@@ -74,7 +74,7 @@ log (Advanced → exchange log) — that is how its specs can be added.
 | **Recordings** | Every drive is saved automatically; marks on the way; your own note per recording; search (title, date, note, codes); trimming and deleting; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
 | **Automatic analysis** | The app finds idle, 2000 rpm and driving in a recording and checks them against the specs; checks warm-up and the thermostat; you can mark your own segment |
 | **Report** | An A4 sheet with codes, checks, charts and notes — print or PDF for a workshop |
-| **Reference** | Service specs, self-diagnosis without a scanner (CHK–IGN jumper), all ECU terminals, codes for VG33E / QD32ETi / ABS; A/T, 4WD and ABS self-diagnosis by their lamps, clearing ABS codes |
+| **Reference** | Per engine (VG33E, VQ35DE, QD32ETi, ZD30DDTi): service specs and all ECU terminals; self-diagnosis without a scanner (CHK–IGN jumper), codes for VG33E / QD32ETi / ABS; A/T, 4WD and ABS self-diagnosis by their lamps, clearing ABS codes |
 | **Log** | What the program did and what went wrong, in plain words, per program start; totals (connections, failures, time recorded), a "problems only" filter, a table for Excel |
 | **Languages** | Русский, English, 日本語 |
 

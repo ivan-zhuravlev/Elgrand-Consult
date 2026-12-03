@@ -30,7 +30,7 @@ import { LONG_HISTORY_MS, Trends } from "./Trends";
 import { activeAlarms, useAlarms, useAlarmSound } from "./alarms";
 import { speedFactor, useSpeedCal } from "./speedCal";
 import { formulaLive, formulaParams, getAdvanced, useAdvanced } from "./advancedSettings";
-import { addVg33ePart, vg33eParts } from "./vg33eParts";
+import { addVg33ePart, setVq35dePart, vg33eParts, vq35deParts } from "./vg33eParts";
 import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
 
 const HISTORY_MS = 60_000;
@@ -190,7 +190,7 @@ export function App() {
     setCodes(null);
     setNotice(null);
     lastConnect.current = [source, opts];
-    const info = await run(() => backend.connect(source, { ...opts, vg33eParts: vg33eParts(), extraRegs: getAdvanced().extraRegs }));
+    const info = await run(() => backend.connect(source, { ...opts, vg33eParts: vg33eParts(), vq35deParts: vq35deParts(), extraRegs: getAdvanced().extraRegs }));
     if (info) {
       setConn(info);
       setTab("live");
@@ -201,6 +201,18 @@ export function App() {
   const markVg33e = async () => {
     if (!conn?.partNumber || !lastConnect.current) return;
     addVg33ePart(conn.partNumber);
+    await reconnect();
+  };
+
+  /// The same for VQ35DE (or taking that mark back).
+  const markVq35de = async (on: boolean) => {
+    if (!conn?.partNumber || !lastConnect.current) return;
+    setVq35dePart(conn.partNumber, on);
+    await reconnect();
+  };
+
+  const reconnect = async () => {
+    if (!lastConnect.current) return;
     const [source, opts] = lastConnect.current;
     if (live) await stopLive();
     await run(() => backend.disconnect());
@@ -394,7 +406,7 @@ export function App() {
         <Report t={t} lang={lang} conn={conn} codes={codes} onError={setError} />
       ) : page === "reference" ? (
         <main className="main">
-          <Reference t={t} lang={lang} />
+          <Reference t={t} lang={lang} engine={conn?.engine} />
         </main>
       ) : page === "recordings" ? (
         <Recordings
@@ -419,10 +431,28 @@ export function App() {
               {conn.unit === "at" && <p className="fine unverified">{t.atNote}</p>}
               {!conn.recognized && (
                 <div className="fine unverified">
-                  <p>{conn.engine ? t.knownNoSpecs(conn.engine) : t.notRecognized}</p>
+                  <p>
+                    {conn.diesel
+                      ? t.dieselNote(conn.engine)
+                      : conn.engine === "VQ35DE"
+                        ? t.vq35deNote
+                        : conn.engine
+                          ? t.knownNoSpecs(conn.engine)
+                          : t.notRecognized}
+                  </p>
                   {conn.partNumber && !conn.engine && (
-                    <button className="secondary small" onClick={markVg33e} disabled={busy}>
-                      {t.markVg33e}
+                    <div className="row-buttons">
+                      <button className="secondary small" onClick={markVg33e} disabled={busy}>
+                        {t.markVg33e}
+                      </button>
+                      <button className="secondary small" onClick={() => void markVq35de(true)} disabled={busy}>
+                        {t.markVq35de}
+                      </button>
+                    </div>
+                  )}
+                  {conn.partNumber && conn.engine === "VQ35DE" && (
+                    <button className="secondary small" onClick={() => void markVq35de(false)} disabled={busy}>
+                      {t.unmarkVq35de}
                     </button>
                   )}
                 </div>
@@ -457,6 +487,7 @@ export function App() {
           <main className="main">
             {tab === "live" ? (
               <Live
+                diesel={conn.diesel}
                 t={t}
                 params={shownParams}
                 missing={conn.missing}

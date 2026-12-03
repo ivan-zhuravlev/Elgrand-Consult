@@ -229,15 +229,31 @@ export const mockBackend: Backend = {
       await sleep(40);
     }
     if (opts.unit === "at") return { ...atInfo, traceFile: opts.trace ? "2026-11-30 17-48 обмен.txt" : null };
+    // Preview of a diesel unit: ?ecu=diesel.
+    if (new URLSearchParams(location.search).get("ecu") === "diesel") {
+      const regs = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x21, 0x22, 0x23];
+      return {
+        ...info,
+        partNumber: "23710-VE320",
+        engine: "QD32ETi",
+        recognized: false,
+        diesel: true,
+        missing: [],
+        params: regs.map((r) => ({ id: `reg_${r.toString(16).toUpperCase().padStart(2, "0")}`, unit: "raw", fast: false, regs: 1, refs: [], evidence: null, bits: [] })),
+        simRecording: opts.simRecording,
+        traceFile: null,
+      };
+    }
     // Preview of an engine without a profile: open the page with ?ecu=other.
     if (new URLSearchParams(location.search).get("ecu") === "other") {
       const pn = "23710-00000";
       const known = opts.vg33eParts?.includes(pn) ?? false;
+      const vq = !known && (opts.vq35deParts?.includes(pn) ?? false);
       return {
         ...info,
         partNumber: pn,
-        vehicle: known ? info.vehicle : "Nissan",
-        engine: known ? "VG33E" : "",
+        vehicle: known || vq ? info.vehicle : "Nissan",
+        engine: known ? "VG33E" : vq ? "VQ35DE" : "",
         recognized: known,
         params: known ? info.params : info.params.filter((p) => !p.id.startsWith("reg_")).map((p) => ({ ...p, refs: [], evidence: null, bits: [] })),
         simRecording: opts.simRecording,
@@ -263,7 +279,12 @@ export const mockBackend: Backend = {
     timer = window.setInterval(() => {
       if (down) return;
       const t = (performance.now() - start) / 1000;
-      sampleCbs.forEach((cb) => cb({ atMs: t * 1000, values: values(t), dropped: 0 }));
+      const v = values(t);
+      // ?ecu=diesel: made-up bytes for the raw registers (no real diesel data exists).
+      if (new URLSearchParams(location.search).get("ecu") === "diesel") {
+        for (let r = 0; r < 0x24; r++) v[`reg_${r.toString(16).toUpperCase().padStart(2, "0")}`] = (r * 37 + Math.round(8 * Math.sin(t + r))) & 0xff;
+      }
+      sampleCbs.forEach((cb) => cb({ atMs: t * 1000, values: v, dropped: 0 }));
     }, 40);
     if (new URLSearchParams(location.search).has("glitch")) {
       glitchTimers = [
