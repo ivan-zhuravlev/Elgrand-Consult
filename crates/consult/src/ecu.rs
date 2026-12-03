@@ -7,8 +7,9 @@ use crate::error::{Error, Result};
 use crate::link::Link;
 use crate::part_number::PartNumber;
 
-/// Command bytes this client sends. Writing commands (clear codes, active tests) are
-/// deliberately absent.
+/// Command bytes this client sends. Writing commands (active tests `0A`, and `51`, which clears a
+/// transient fault code before monitoring it) are deliberately absent; clearing stored codes is
+/// the one exception, on the user's command.
 pub mod cmd {
     pub const INIT_ENGINE: u8 = 0xEF;
     pub const INIT_ENGINE_1996: u8 = 0xED;

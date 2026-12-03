@@ -122,3 +122,14 @@ ones). QD32ETi 4WD and VQ35DE (APE50, APWE50) numbers were not found. Unknown nu
 
 Check results go to `Documents\Elgrand Consult\checks.jsonl` (one JSON object per line) and, while
 recording, also into the recording as a mark.
+
+## VQ35DE (E50 from 08.2000)
+
+Nissan factory manual for the E50, Japanese, scanned: `VQ35DEsystem.pdf` —
+https://kiroku.bufsiz.jp/kiroku/syuurisyo2/NISSAN/VQ35DEsystem.pdf
+
+- CONSULT-II self-diagnosis codes P0100…P1335 with condition, lamp and trips: pp. EC-10–11.
+- CONSULT-II data monitor with reference values: pp. EC-13–14 (idle 730 rpm in N or P, timing
+  ≈15° at idle and ≈33° at 2000 rpm, MAF ≈1.4 / 1.9 V, base injection ≈3.3–3.6 ms…).
+- The unit works with the CONSULT-II tester (DDL2 connector, K-line). This app speaks Consult I,
+  so a VQ35DE unit most likely will not answer it; no register map for the VQ35DE is used.

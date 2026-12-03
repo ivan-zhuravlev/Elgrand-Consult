@@ -16,6 +16,8 @@ export interface RefCode {
   latched?: boolean;
   /// The ECU runs a fail-safe / backup mode for this fault (ZD30DDTi table).
   failsafe?: boolean;
+  /// VQ35DE: after how many trips the code is stored and the lamp lit ("1", "2", "1/2").
+  trip?: string;
 }
 
 const OPEN_SHORT = l("Обрыв, к.з. или неисправность цепи сигнала датчика", "Open, short or fault in the sensor signal circuit");
@@ -85,6 +87,56 @@ export const ZD30DDTI_CODES: RefCode[] = [
   { code: "0905", name: l("Датчик давления наддува", "Boost pressure sensor"), when: OPEN_SHORT, lamp: "blink", failsafe: false },
   { code: "1003", name: l("Клапан EGR (шаговый двигатель)", "EGR valve (stepper motor)"), when: l("Обрыв обмотки шагового двигателя", "Open in the stepper motor winding"), lamp: "blink", failsafe: false },
   { code: "1004", name: l("Система отсечки топлива", "Fuel cut system"), when: l("Неисправность системы", "System fault"), lamp: "blink", failsafe: false },
+];
+
+const O2_OPEN = l("Прогретый, на ходу: выход датчика долго между 0,2 и 0,4 В (обрыв)", "Warm, driving: output stays between 0.2 and 0.4 V for a while (open)");
+const O2_SHORT = l("Выход датчика долго 2 В и выше (к.з.)", "Output 2 V or more for a while (short)");
+const O2_HEATER = l("Обрыв цепи управления подогревом", "Open in the heater control circuit");
+const vqO2 = (code: string, what: [string, string], when: L): RefCode => ({ code, name: l(what[0], what[1]), when, lamp: "on", trip: "2" });
+
+/// VQ35DE (E50 from 08.2000), from the Nissan factory manual for the E50 (Japanese, «VQ35DEsystem.pdf»,
+/// pp. EC-10–11). CONSULT-II codes; B1 = right bank, B2 = left bank.
+export const VQ35DE_CODES: RefCode[] = [
+  { code: "P0100", name: l("Расходомер воздуха (ДМРВ)", "Mass air flow sensor"), when: l("Выход ≈4,9 В и выше (обрыв) или 1 В и ниже на работающем двигателе (к.з.); либо на работающем долго 0,92–1,08 В", "Output ≈4.9 V or more (open) or 1 V or less with the engine running (short); or 0.92–1.08 V for a while with the engine running"), lamp: "on", trip: "1" },
+  { code: "P0110", name: l("Датчик температуры впускного воздуха", "Intake air temperature sensor"), when: l("Выход долго ≈4,5 В и выше (обрыв) или ниже 0,04 В (к.з.)", "Output ≈4.5 V or more (open) or below 0.04 V (short) for a while"), lamp: "on", trip: "2" },
+  { code: "P0115", name: l("Датчик температуры ОЖ", "Coolant temperature sensor"), when: l("Выход долго ≈4,8 В и выше (обрыв) или ниже 0,04 В (к.з.)", "Output ≈4.8 V or more (open) or below 0.04 V (short) for a while"), lamp: "on", trip: "2" },
+  { code: "P0120", name: l("Датчик дроссельной заслонки", "Throttle position sensor"), when: l("Не нейтраль, скорость от 4 км/ч: выход долго ≈4,8 В и выше (обрыв) или 0,06 В и ниже (к.з.)", "Not in neutral, 4 km/h or more: output ≈4.8 V or more (open) or 0.06 V or less (short) for a while"), lamp: "on", trip: "1" },
+  vqO2("P0130", ["Передний датчик кислорода B1 (правый ряд), обрыв", "Front O2 sensor B1 (right bank), open"], O2_OPEN),
+  vqO2("P0134", ["Передний датчик кислорода B1, к.з.", "Front O2 sensor B1, short"], O2_SHORT),
+  vqO2("P0135", ["Подогрев переднего датчика кислорода B1", "Front O2 sensor heater B1"], O2_HEATER),
+  vqO2("P0136", ["Задний датчик кислорода B1, обрыв", "Rear O2 sensor B1, open"], O2_OPEN),
+  vqO2("P0140", ["Задний датчик кислорода B1, к.з.", "Rear O2 sensor B1, short"], O2_SHORT),
+  vqO2("P0141", ["Подогрев заднего датчика кислорода B1", "Rear O2 sensor heater B1"], O2_HEATER),
+  vqO2("P0150", ["Передний датчик кислорода B2 (левый ряд), обрыв", "Front O2 sensor B2 (left bank), open"], O2_OPEN),
+  vqO2("P0154", ["Передний датчик кислорода B2, к.з.", "Front O2 sensor B2, short"], O2_SHORT),
+  vqO2("P0155", ["Подогрев переднего датчика кислорода B2", "Front O2 sensor heater B2"], O2_HEATER),
+  vqO2("P0156", ["Задний датчик кислорода B2, обрыв", "Rear O2 sensor B2, open"], O2_OPEN),
+  vqO2("P0160", ["Задний датчик кислорода B2, к.з.", "Rear O2 sensor B2, short"], O2_SHORT),
+  vqO2("P0161", ["Подогрев заднего датчика кислорода B2", "Rear O2 sensor heater B2"], O2_HEATER),
+  { code: "P0171", name: l("Смесь слишком бедная", "Mixture too lean"), when: l("Прогретый: смесь сильно обеднена, выход датчика кислорода долго ниже 0,2 В", "Warm: mixture far too lean, O2 sensor output below 0.2 V for a while"), lamp: "on", trip: "2" },
+  { code: "P0172", name: l("Смесь слишком богатая", "Mixture too rich"), when: l("Прогретый: смесь сильно обогащена, выход датчика кислорода долго 0,6–1 В", "Warm: mixture far too rich, O2 sensor output 0.6–1 V for a while"), lamp: "on", trip: "2" },
+  { code: "P0325", name: l("Датчик детонации", "Knock sensor"), when: l("Обрыв или к.з. цепи сигнала", "Open or short in the signal circuit"), lamp: "off", trip: "1" },
+  { code: "P0335", name: l("Датчик POS (положение коленвала, 1°)", "POS sensor (crank position, 1°)"), when: l("При пуске или работе (сигналы REF и PHASE есть) сигнала POS долго нет", "Cranking or running (REF and PHASE present): no POS signal for a while"), lamp: "on", trip: "2" },
+  { code: "P0340", name: l("Датчик PHASE (положение распредвала)", "PHASE sensor (cam position)"), when: l("При пуске или работе (сигналы REF и POS есть) сигнала PHASE долго нет", "Cranking or running (REF and POS present): no PHASE signal for a while"), lamp: "on", trip: "2" },
+  { code: "P0500", name: l("Датчик скорости автомобиля", "Vehicle speed sensor"), when: l("Прогретый, на ходу: сигнала скорости долго нет", "Warm, driving: no speed signal for a while"), lamp: "on", trip: "2" },
+  { code: "P0600", name: l("Связь двигатель / АКП (мультиплекс)", "Engine / A/T multiplex line"), when: l("Обрыв, к.з. или другая неисправность линии связи блоков", "Open, short or other fault in the line between the units"), lamp: "off", trip: "1" },
+  { code: "P0605", name: l("Блок ECCS", "ECCS unit"), when: l("Неисправность процессора или схем блока", "CPU or circuit fault in the unit"), lamp: "on", trip: "1/2" },
+  { code: "P1110", name: l("Управление CVTC B1 (правый ряд)", "CVTC control B1 (right bank)"), when: l("Разница между заданным и фактическим углом больше допустимой", "Difference between target and actual angle above the limit"), lamp: "on", trip: "2" },
+  { code: "P1111", name: l("Клапан CVTC B1, обрыв", "CVTC valve B1, open"), when: l("Обрыв цепи управления клапаном", "Open in the valve control circuit"), lamp: "on", trip: "2" },
+  { code: "P1135", name: l("Управление CVTC B2 (левый ряд)", "CVTC control B2 (left bank)"), when: l("Разница между заданным и фактическим углом больше допустимой", "Difference between target and actual angle above the limit"), lamp: "on", trip: "2" },
+  { code: "P1136", name: l("Клапан CVTC B2, обрыв", "CVTC valve B2, open"), when: l("Обрыв цепи управления клапаном", "Open in the valve control circuit"), lamp: "on", trip: "2" },
+  { code: "P1140", name: l("Датчик CVTC B1 (положение распредвала)", "CVTC sensor B1 (cam position)"), when: l("Обрыв или к.з. — сигнал неправильный", "Open or short — invalid signal"), lamp: "on", trip: "2" },
+  { code: "P1145", name: l("Датчик CVTC B2 (положение распредвала)", "CVTC sensor B2 (cam position)"), when: l("Обрыв или к.з. — сигнал неправильный", "Open or short — invalid signal"), lamp: "on", trip: "2" },
+  { code: "P1217", name: l("Перегрев", "Overheating"), when: l("Выход датчика ОЖ долго ≈0,35 В и ниже (при исправном датчике)", "Coolant sensor output ≈0.35 V or less for a while (sensor itself OK)"), lamp: "on", trip: "1" },
+  { code: "P1320", name: l("Сигнал зажигания (первичная цепь)", "Ignition signal (primary)"), when: l("На работающем двигателе сигнал зажигания пропадает несколько раз подряд", "Engine running: the ignition signal is missing several times in a row"), lamp: "on", trip: "2" },
+  { code: "P1335", name: l("Датчик REF (коленвал)", "REF sensor (crankshaft)"), when: l("При пуске или работе (сигналы POS и PHASE есть) сигнала REF долго нет", "Cranking or running (POS and PHASE present): no REF signal for a while"), lamp: "on", trip: "2" },
+];
+
+export const VQ35DE_NOTES: L[] = [
+  l("«Поездка» (trip) — от включения зажигания с работающим двигателем до выключения. «1»: код и лампа сразу. «2»: в первой поездке код запоминается как предварительный (время «1t»), лампа загорается, если неисправность повторится во второй.", "A trip is from key on with the engine running to key off. 1: code and lamp at once. 2: on the first trip the code is kept as pending (time 1t); the lamp lights if the fault comes back on the second trip."),
+  l("B1 — правый ряд цилиндров, B2 — левый.", "B1 is the right bank, B2 the left."),
+  l("Лампа гаснет: после датчика скорости — когда неисправность устранена и машина проехала от 4 км/ч; после остальных — после устранения, выключения зажигания и стирания кодов.", "Lamp goes out: for the speed sensor — once fixed and the car has driven at 4 km/h or more; for the rest — once fixed, after key off and clearing the codes."),
+  l("Неисправность в другой системе (например, АКП) может давать код и здесь — проверяйте и её самодиагностику.", "A fault in another system (the A/T, say) can set a code here too — check its self-diagnosis as well."),
 ];
 
 export const QD32ETI_NOTES: L[] = [

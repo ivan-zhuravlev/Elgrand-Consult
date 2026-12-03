@@ -1,7 +1,18 @@
 import { useMemo, useState } from "react";
 
 import { paramName, type Dict, type Lang } from "./i18n";
-import { ABS_CODES, ABS_NOTES, DLC16, QD32ETI_CODES, QD32ETI_NOTES, ZD30DDTI_CODES, ZD30DDTI_NOTES, type RefCode } from "./codesRef";
+import {
+  ABS_CODES,
+  ABS_NOTES,
+  DLC16,
+  QD32ETI_CODES,
+  QD32ETI_NOTES,
+  VQ35DE_CODES,
+  VQ35DE_NOTES,
+  ZD30DDTI_CODES,
+  ZD30DDTI_NOTES,
+  type RefCode,
+} from "./codesRef";
 import {
   ABS_CLEAR_STEPS,
   ABS_READ_NOTES,
@@ -19,11 +30,13 @@ import {
   QD32_SPECS,
   SELF_DIAG,
   SPECS,
+  VQ35_MONITOR,
   VQ35_PINS,
   ZD30_MONITOR,
   ZD30_PINS,
   ZD30_SPECS,
   type EngineKey,
+  type L,
   type MonitorItem,
   type Pin,
   type Spec,
@@ -56,12 +69,20 @@ function MonitorTable({ t, lang, items }: { t: Dict; lang: Lang; items: MonitorI
   );
 }
 
-type CodeSet = "vg33e" | "qd32eti" | "zd30ddti" | "abs";
+type CodeSet = "vg33e" | "vq35de" | "qd32eti" | "zd30ddti" | "abs";
+
+const CODE_SETS: Record<Exclude<CodeSet, "vg33e">, { codes: RefCode[]; notes: L[] }> = {
+  vq35de: { codes: VQ35DE_CODES, notes: VQ35DE_NOTES },
+  qd32eti: { codes: QD32ETI_CODES, notes: QD32ETI_NOTES },
+  zd30ddti: { codes: ZD30DDTI_CODES, notes: ZD30DDTI_NOTES },
+  abs: { codes: ABS_CODES, notes: ABS_NOTES },
+};
 
 function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }) {
   const withDetails = codes.some((c) => c.when || c.where);
   const withWhere = codes.some((c) => c.where);
   const withFailsafe = codes.some((c) => c.failsafe !== undefined);
+  const withTrip = codes.some((c) => c.trip);
   return (
     <table className="pins">
       <thead>
@@ -71,6 +92,7 @@ function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }
           {withDetails && <th>{t.refWhen}</th>}
           {withDetails && <th>{t.refLamp}</th>}
           {withFailsafe && <th>{t.refFailsafe}</th>}
+          {withTrip && <th>{t.refTrip}</th>}
           {withWhere && <th>{t.refWhere}</th>}
         </tr>
       </thead>
@@ -85,6 +107,7 @@ function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }
             {withDetails && <td>{c.when?.[lang] ?? ""}</td>}
             {withDetails && <td>{c.lamp ? t.lamp[c.lamp] : "—"}</td>}
             {withFailsafe && <td>{c.failsafe === undefined ? "" : c.failsafe ? t.refYes : t.refNo}</td>}
+            {withTrip && <td className="num">{c.trip ?? ""}</td>}
             {withWhere && <td>{c.where?.[lang] ?? ""}</td>}
           </tr>
         ))}
@@ -143,7 +166,7 @@ export function Reference({ t, lang, engine }: { t: Dict; lang: Lang; engine?: s
   const data = ENGINE_DATA[eng];
   const [codeSet, setCodeSet] = useState<CodeSet>(() => {
     const k = engineKey(engine);
-    return k === "qd32eti" || k === "zd30ddti" ? k : "vg33e";
+    return k;
   });
   const vg33e: RefCode[] = [
     ...Object.entries(t.codes).map(([code, c]) => ({
@@ -214,37 +237,34 @@ export function Reference({ t, lang, engine }: { t: Dict; lang: Lang; engine?: s
           <span>{t.refCodes}</span>
         </h3>
         <div className="seg">
-          {(["vg33e", "qd32eti", "zd30ddti", "abs"] as const).map((k) => (
+          {(["vg33e", "vq35de", "qd32eti", "zd30ddti", "abs"] as const).map((k) => (
             <button key={k} className={codeSet === k ? "chip on" : "chip"} onClick={() => setCodeSet(k)}>
               {t.refCodeSets[k]}
             </button>
           ))}
         </div>
         <p className={codeSet === "abs" ? "fine unverified" : "fine"}>
-          {codeSet === "vg33e" ? t.refFromManual(138) : codeSet === "qd32eti" ? t.refQd32Source : codeSet === "zd30ddti" ? t.refZd30Source : t.refUnverified}
+          {codeSet === "vg33e"
+            ? t.refFromManual(138)
+            : codeSet === "vq35de"
+              ? t.refVq35Source
+              : codeSet === "qd32eti"
+                ? t.refQd32Source
+                : codeSet === "zd30ddti"
+                  ? t.refZd30Source
+                  : t.refUnverified}
         </p>
-        <CodeTable
-          t={t}
-          lang={lang}
-          codes={codeSet === "vg33e" ? vg33e : codeSet === "qd32eti" ? QD32ETI_CODES : codeSet === "zd30ddti" ? ZD30DDTI_CODES : ABS_CODES}
-        />
-        {(codeSet === "qd32eti" || codeSet === "zd30ddti") && (
+        <CodeTable t={t} lang={lang} codes={codeSet === "vg33e" ? vg33e : CODE_SETS[codeSet].codes} />
+        {codeSet !== "vg33e" && (
           <ul className="fine notes">
-            {(codeSet === "qd32eti" ? QD32ETI_NOTES : ZD30DDTI_NOTES).map((n, i) => (
-              <li key={i}>{n[lang]}</li>
-            ))}
-          </ul>
-        )}
-        {codeSet === "abs" && (
-          <ul className="fine notes">
-            {ABS_NOTES.map((n, i) => (
+            {CODE_SETS[codeSet].notes.map((n, i) => (
               <li key={i}>{n[lang]}</li>
             ))}
           </ul>
         )}
       </section>
 
-      {(eng === "qd32eti" || eng === "zd30ddti") && (
+      {eng !== "vg33e" && (
         <section>
           <h3 className="band-title">
             <span>
@@ -252,8 +272,8 @@ export function Reference({ t, lang, engine }: { t: Dict; lang: Lang; engine?: s
             </span>
             <small>{t.refMonitorHint}</small>
           </h3>
-          <p className="fine">{eng === "qd32eti" ? t.refQd32MonSource : t.refZd30MonSource}</p>
-          <MonitorTable t={t} lang={lang} items={eng === "qd32eti" ? QD32_MONITOR : ZD30_MONITOR} />
+          <p className="fine">{eng === "qd32eti" ? t.refQd32MonSource : eng === "zd30ddti" ? t.refZd30MonSource : t.refVq35MonSource}</p>
+          <MonitorTable t={t} lang={lang} items={eng === "qd32eti" ? QD32_MONITOR : eng === "zd30ddti" ? ZD30_MONITOR : VQ35_MONITOR} />
         </section>
       )}
 

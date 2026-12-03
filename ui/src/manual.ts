@@ -325,11 +325,53 @@ export const ZD30_MONITOR: MonitorItem[] = [
   { item: "バッテリデンアツ", name: l("Напряжение питания блока", "ECU supply voltage"), unit: "V", idle: l("зажигание вкл., двигатель стоит: ≈11–14", "key on, engine off: ≈11–14") },
 ];
 
+/// VQ35DE (E50 from 08.2000): the CONSULT-II data monitor, from the factory manual for the E50
+/// (Japanese, «VQ35DEsystem.pdf», pp. EC-13–14). B2 is the left bank.
+export const VQ35_MONITOR: MonitorItem[] = [
+  { item: "エンジンカイテンスウ", name: l("Обороты (по датчику коленвала)", "Engine speed (crank angle sensor)"), unit: "rpm", idle: l("ХХ: 730 (N или P)", "idle: 730 (N or P)") },
+  { item: "クラセン・RPM(POS)", name: l("Обороты по сигналу POS (1°)", "Engine speed from the POS (1°) signal"), unit: "rpm", idle: l("как выше", "as above") },
+  { item: "POSカウント", name: l("Счёт позиций сигнальной пластины за оборот", "Signal plate position count per turn"), unit: "", idle: l("180", "180") },
+  { item: "エアフローメータ B1", name: l("ДМРВ", "MAF sensor"), unit: "V", idle: l("≈1,4", "≈1.4"), rpm2000: l("1,9", "1.9") },
+  { item: "キホンフンシャリョウ", name: l("Базовое время впрыска (расчёт блока)", "Base injection time (ECU estimate)"), unit: "ms", idle: l("≈3,3–3,6", "≈3.3–3.6") },
+  { item: "クウネンヒホセイ B1/B2", name: l("Коррекция смеси (альфа), среднее", "Mixture correction (alpha), average"), unit: "%", idle: l("≈90–110", "≈90–110") },
+  { item: "スイオンセンサ", name: l("Температура ОЖ", "Coolant temperature"), unit: "°C", idle: l("≈80 и выше", "≈80 or more") },
+  { item: "O2センサ B1/B2", name: l("Передние датчики кислорода", "Front O2 sensors"), unit: "V", idle: l("меняется ≈0,1–0,3 ↔ ≈0,7–0,9", "switches ≈0.1–0.3 ↔ ≈0.7–0.9") },
+  { item: "RO2センサ B1/B2", name: l("Задние датчики кислорода", "Rear O2 sensors"), unit: "V", idle: l("≈0,5–0,7", "≈0.5–0.7") },
+  { item: "O2センサモニタ B1/B2", name: l("Состояние смеси по передним датчикам", "Mixture state, front sensors"), unit: "RICH/LEAN", idle: l("медленно чередуется", "alternates slowly"), rpm2000: l("5 раз и больше за 10 с", "5 times or more in 10 s") },
+  { item: "RO2センサモニタ B1/B2", name: l("Состояние смеси по задним датчикам", "Mixture state, rear sensors"), unit: "RICH/LEAN", idle: l("RICH", "RICH") },
+  { item: "シャソクセンサ", name: l("Скорость", "Vehicle speed"), unit: "km/h", idle: l("почти как спидометр", "close to the speedometer") },
+  { item: "バッテリデンアツ", name: l("Напряжение питания блока", "ECU supply voltage"), unit: "V", idle: l("≈11–14", "≈11–14") },
+  { item: "スロットルセンサ", name: l("Датчик дроссельной заслонки", "Throttle position sensor"), unit: "V", idle: l("≈0,5", "≈0.5"), rpm2000: l("≈0,6", "≈0.6") },
+  { item: "キュウキオンドセンサ", name: l("Температура впускного воздуха", "Intake air temperature"), unit: "°C", idle: l("около наружной (зависит от режима)", "close to ambient (depends on driving)") },
+  { item: "スタータシンゴウ", name: l("Сигнал стартера", "Starter signal"), unit: "ON/OFF", idle: l("START — ON", "START — ON") },
+  { item: "アイドルハンテイ", name: l("Признак ХХ", "Idle position"), unit: "ON/OFF", idle: l("педаль отпущена ON · нажата OFF", "released ON · pressed OFF") },
+  { item: "エアコンシンゴウ", name: l("Сигнал кондиционера", "A/C signal"), unit: "ON/OFF", idle: l("кондиционер вкл. — ON", "A/C on — ON") },
+  { item: "ニュートラルSW", name: l("Выключатель нейтрали", "Neutral switch"), unit: "ON/OFF", idle: l("N или P — ON", "N or P — ON") },
+  { item: "パワステシンゴウ", name: l("Сигнал ГУР", "Power steering signal"), unit: "ON/OFF", idle: l("руль поворачивают — ON", "steering — ON") },
+  { item: "デンキフカシンゴウ", name: l("Электрическая нагрузка", "Electrical load"), unit: "ON/OFF", idle: l("свет или обогрев заднего стекла вкл. — ON", "lights or rear defogger on — ON") },
+  { item: "IGN SW", name: l("Замок зажигания", "Ignition switch"), unit: "ON/OFF", idle: l("зажигание вкл. — ON", "key on — ON") },
+  { item: "フンシャパルス B1/B2", name: l("Время впрыска (расчёт блока)", "Injection time (ECU estimate)"), unit: "ms", idle: l("≈2,6–3", "≈2.6–3") },
+  { item: "テンカジキ", name: l("Угол опережения зажигания", "Ignition timing"), unit: "°BTDC", idle: l("≈15", "≈15"), rpm2000: l("≈33", "≈33") },
+  { item: "ゼッタイカイド", name: l("Открытие дросселя от полного", "Throttle opening of full"), unit: "%", idle: l("≈0", "≈0"), rpm2000: l("≈2", "≈2") },
+  { item: "AACバルブ", name: l("Клапан AAC (шаговый)", "AAC valve (stepper)"), unit: "step", idle: l("≈20–40 (зависит от базовых оборотов)", "≈20–40 (depends on base idle)") },
+  { item: "キャニスタCONT S/V", name: l("Клапан продувки адсорбера", "Canister purge valve"), unit: "%", idle: l("≈0–30 (зависит от режима)", "≈0–30 (depends on driving)") },
+  { item: "VTCカクド B1/B2", name: l("Положение распредвала (CVTC)", "Cam position (CVTC)"), unit: "°CA", idle: l("меняется с оборотами и нагрузкой", "varies with speed and load") },
+  { item: "VTCクドウ B1/B2", name: l("Скважность клапана CVTC", "CVTC valve duty"), unit: "%", idle: l("меняется с оборотами и нагрузкой", "varies with speed and load") },
+  { item: "カヘンキュウキS/V", name: l("Клапан изменения геометрии впуска", "Variable intake solenoid"), unit: "ON/OFF", idle: l("работает — ON", "on — ON") },
+  { item: "エアコンリレー", name: l("Реле кондиционера", "A/C relay"), unit: "ON/OFF", idle: l("кондиционер вкл. — ON", "A/C on — ON") },
+  { item: "フューエルポンプリレー", name: l("Реле топливного насоса", "Fuel pump relay"), unit: "ON/OFF", idle: l("насос работает — ON", "pump running — ON") },
+  { item: "FPCM", name: l("Производительность топливного насоса", "Fuel pump output"), unit: "LOW/HI", idle: l("LOW", "LOW"), rpm2000: l("при резкой перегазовке HI", "HI on a sharp rev") },
+  { item: "ラジエータファン", name: l("Вентилятор радиатора", "Radiator fan"), unit: "LOW/HI/OFF", idle: l("по режиму вентилятора", "as the fan runs") },
+  { item: "O2センサヒータ B1/B2", name: l("Подогрев передних датчиков кислорода", "Front O2 sensor heaters"), unit: "ON/OFF", idle: l("ON", "ON"), rpm2000: l("выше ≈3600 об/мин OFF", "OFF above ≈3600 rpm") },
+  { item: "RO2センサヒータ B1/B2", name: l("Подогрев задних датчиков кислорода", "Rear O2 sensor heaters"), unit: "ON/OFF", idle: l("1–5 мин после пуска ON, потом OFF (выше ≈3600 об/мин OFF)", "ON for 1–5 min after start, then OFF (OFF above ≈3600 rpm)") },
+  { item: "TASガクシュウリレキ", name: l("Обучение объёма воздуха ХХ", "Idle air volume learning"), unit: "DONE/YET", idle: l("выполнено DONE · нет YET", "done DONE · not yet YET") },
+];
+
 /// What the manual gives per engine for Reference. VG33E keeps its own sections above.
 export const ENGINE_NOTES: Record<Exclude<EngineKey, "vg33e">, L> = {
   vq35de: l(
-    "В главе VQ35DE нет норм оборотов ХХ и угла опережения — только таблица выводов ЭБУ (с. 167–171, аналоговый тестер). Диагностический разъём DDL2.",
-    "The VQ35DE chapter gives no idle speed or timing spec — only the ECU terminal table (pp. 167–171, analog meter). Diagnostic connector DDL2.",
+    "В главе VQ35DE «Автонавигатора» норм ХХ и угла нет — только таблица выводов ЭБУ (с. 167–171, аналоговый тестер). Экран данных тестера с нормами (ХХ 730 об/мин, угол ≈15°) и коды — из японского заводского руководства для E50. Блок VQ35DE работает с тестером CONSULT-II (разъём DDL2, линия K-line), а не по Consult I.",
+    "The «Автонавигатор» VQ35DE chapter has no idle or timing spec — only the ECU terminal table (pp. 167–171, analog meter). The tester's data monitor with reference values (idle 730 rpm, timing ≈15°) and the codes come from the Japanese factory manual for the E50. The VQ35DE unit works with the CONSULT-II tester (DDL2 connector, K-line), not Consult I.",
   ),
   qd32eti: l(
     "Нормы и выводы — из главы QD32ETi (с. 150–154). Регистры Consult этого блока не расшифрованы, поэтому выводы не связаны с параметрами программы.",

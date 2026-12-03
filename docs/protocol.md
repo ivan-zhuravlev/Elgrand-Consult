@@ -38,6 +38,7 @@ listed for completeness and are **not** sent by this application.
 | `30` | Stop sending frames | `CF` | [NTE], [E50] |
 | `C1` | Clear fault codes (then `F0`, then `30`) | `3E`; answer format not given | [NTE] — §5a |
 | `0A …` | Active tests (actuators) | — | [NTE] — *not used* |
+| `51` | Monitor a transient fault code — **clears** a transient code before monitoring it | — | [NTE] §3.2a — *not used*: not a pure read |
 
 Every command byte is echoed as its bitwise NOT; a register byte is echoed as itself.
 
