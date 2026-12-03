@@ -23,7 +23,13 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 | Engine | What works |
 |---|---|
 | **VG33E** — reference | Everything: checked on a car, service-manual specs, code descriptions, guided checks, automatic analysis |
-| VQ35DE, QD32ETi, ZD30DDTi | Not checked on a car yet. If the ECU uses the 14-pin Consult connector, the app should read the part number, the codes (as numbers) and live data without specs. The diesels (QD32ETi, ZD30DDTi) are recognised by part number and their registers are shown undecoded: there is no register map for them. A VQ35DE part number can be marked by hand. ECU pin voltages for all four engines and diesel idle speeds are in Reference, as are the QD32ETi codes |
+| **QD32ETi** (diesel) | Not checked on a car yet. Recognised by part number. No register map for the diesel unit has been published, so there are no petrol names (rpm, MAF, O2…): every register is shown as it is — number, value 0–255, hex and bits. You can name a register and give it a formula in the Advanced section. Codes are read and cleared as usual; their table is in Reference. Reference also has the ECU pin voltages (pp. 151–154); idle 700 rpm (2WD) / 750 (4WD), 825 with A/C; injection pump plunger lift 0.275 ± 0.02 mm; smoke opacity up to 40 % (p. 150) |
+| **ZD30DDTi** (diesel) | Not checked on a car yet. As with the QD32ETi: recognised by part number, registers undecoded, codes read and cleared. In Reference: ECU pin voltages (pp. 160–163); idle 700 rpm, 825 with A/C; smoke opacity below 25 % (p. 157) |
+| **VQ35DE** | Not checked on a car yet. Mark the part number by hand with **"This is a VQ35DE"** (the mark can be removed). Parameters come from the generic Nissan table, timing is shown raw, no data-monitor specs. Reference has the ECU pin voltages (pp. 167–171); the VQ35DE chapter has no idle speed or timing spec |
+
+Printed page numbers of the "Nissan Elgrand E50 1997–2002" manual, each engine from its own chapter.
+Reference opens on the connected unit's engine; the VG33E / VQ35DE / QD32ETi / ZD30DDTi switch is at
+the top.
 
 **Other Nissans with Consult I.** The app speaks the generic Consult I protocol, so it should also
 work with the engine ECU of other Nissan and Infiniti cars that have the grey 14-pin Consult
@@ -34,7 +40,8 @@ VG33E. The app has not been tested on other cars, and parameter names may not ma
 2000 on that use Consult II (even with the same connector) will not work.
 
 The app recognizes a VG33E by its ECU part number. If yours is a VG33E with a different number, press
-**"This is a VG33E — turn the specs on"**; the app remembers that number. Tried it on another engine?
+**"This is a VG33E — turn the specs on"**; the app remembers that number. For a VQ35DE there is a
+**"This is a VQ35DE"** button next to it. Tried it on another engine?
 Tell us in [Issues](https://github.com/ivan-zhuravlev/Elgrand-Consult/issues) and attach an exchange
 log (Advanced → exchange log) — that is how its specs can be added.
 
@@ -120,7 +127,7 @@ recordings, logs, checks and the program log; the program itself never sends any
 ## Where the data comes from
 
 Consult I protocol from public descriptions; reference values and codes from the "Nissan Elgrand E50
-1997–2002" service manual («Автонавигатор», 2014), with page numbers. Details:
+1997–2002" service manual («Автонавигатор», 2014), each engine from its own chapter, with page numbers. Details:
 [protocol](docs/protocol.md), [E50 reference values](docs/e50-reference.md),
 [recording format](docs/recording-format.md), [changelog](CHANGELOG.md),
 [for developers](docs/DEVELOPMENT.md).
