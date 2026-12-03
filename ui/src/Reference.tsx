@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { paramName, type Dict, type Lang } from "./i18n";
-import { ABS_CODES, ABS_NOTES, DLC16, QD32ETI_CODES, type RefCode } from "./codesRef";
+import { ABS_CODES, ABS_NOTES, DLC16, QD32ETI_CODES, QD32ETI_NOTES, ZD30DDTI_CODES, ZD30DDTI_NOTES, type RefCode } from "./codesRef";
 import {
   ABS_CLEAR_STEPS,
   ABS_READ_NOTES,
@@ -14,20 +14,54 @@ import {
   FOURWD_STEPS,
   ENGINE_NOTES,
   PINS,
+  QD32_MONITOR,
   QD32_PINS,
   QD32_SPECS,
   SELF_DIAG,
   SPECS,
   VQ35_PINS,
+  ZD30_MONITOR,
   ZD30_PINS,
   ZD30_SPECS,
   type EngineKey,
+  type MonitorItem,
   type Pin,
   type Spec,
 } from "./manual";
 
+function MonitorTable({ t, lang, items }: { t: Dict; lang: Lang; items: MonitorItem[] }) {
+  return (
+    <table className="pins">
+      <thead>
+        <tr>
+          <th>{t.refMonItem}</th>
+          <th>{t.refSignal}</th>
+          <th>{t.refUnit}</th>
+          <th>{t.refIdle}</th>
+          <th>{t.ref2000}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((m) => (
+          <tr key={m.item}>
+            <td className="num">{m.item}</td>
+            <td>{m.name[lang]}</td>
+            <td className="num">{m.unit}</td>
+            <td>{m.idle[lang]}</td>
+            <td>{m.rpm2000?.[lang] ?? ""}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+type CodeSet = "vg33e" | "qd32eti" | "zd30ddti" | "abs";
+
 function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }) {
   const withDetails = codes.some((c) => c.when || c.where);
+  const withWhere = codes.some((c) => c.where);
+  const withFailsafe = codes.some((c) => c.failsafe !== undefined);
   return (
     <table className="pins">
       <thead>
@@ -36,17 +70,22 @@ function CodeTable({ t, lang, codes }: { t: Dict; lang: Lang; codes: RefCode[] }
           <th>{t.refSignal}</th>
           {withDetails && <th>{t.refWhen}</th>}
           {withDetails && <th>{t.refLamp}</th>}
-          {withDetails && <th>{t.refWhere}</th>}
+          {withFailsafe && <th>{t.refFailsafe}</th>}
+          {withWhere && <th>{t.refWhere}</th>}
         </tr>
       </thead>
       <tbody>
         {codes.map((c) => (
           <tr key={c.code}>
-            <td className="num pin-no">{c.code}</td>
+            <td className="num pin-no">
+              {c.code}
+              {c.latched ? "*" : ""}
+            </td>
             <td>{c.name[lang]}</td>
             {withDetails && <td>{c.when?.[lang] ?? ""}</td>}
             {withDetails && <td>{c.lamp ? t.lamp[c.lamp] : "—"}</td>}
-            {withDetails && <td>{c.where?.[lang] ?? ""}</td>}
+            {withFailsafe && <td>{c.failsafe === undefined ? "" : c.failsafe ? t.refYes : t.refNo}</td>}
+            {withWhere && <td>{c.where?.[lang] ?? ""}</td>}
           </tr>
         ))}
       </tbody>
@@ -102,7 +141,10 @@ export function Reference({ t, lang, engine }: { t: Dict; lang: Lang; engine?: s
   const [q, setQ] = useState("");
   const [eng, setEng] = useState<EngineKey>(() => engineKey(engine));
   const data = ENGINE_DATA[eng];
-  const [codeSet, setCodeSet] = useState<"vg33e" | "qd32eti" | "abs">(() => (engineKey(engine) === "qd32eti" ? "qd32eti" : "vg33e"));
+  const [codeSet, setCodeSet] = useState<CodeSet>(() => {
+    const k = engineKey(engine);
+    return k === "qd32eti" || k === "zd30ddti" ? k : "vg33e";
+  });
   const vg33e: RefCode[] = [
     ...Object.entries(t.codes).map(([code, c]) => ({
       code,
@@ -172,14 +214,27 @@ export function Reference({ t, lang, engine }: { t: Dict; lang: Lang; engine?: s
           <span>{t.refCodes}</span>
         </h3>
         <div className="seg">
-          {(["vg33e", "qd32eti", "abs"] as const).map((k) => (
+          {(["vg33e", "qd32eti", "zd30ddti", "abs"] as const).map((k) => (
             <button key={k} className={codeSet === k ? "chip on" : "chip"} onClick={() => setCodeSet(k)}>
               {t.refCodeSets[k]}
             </button>
           ))}
         </div>
-        <p className={codeSet === "vg33e" ? "fine" : "fine unverified"}>{codeSet === "vg33e" ? t.refFromManual(138) : t.refUnverified}</p>
-        <CodeTable t={t} lang={lang} codes={codeSet === "vg33e" ? vg33e : codeSet === "qd32eti" ? QD32ETI_CODES : ABS_CODES} />
+        <p className={codeSet === "abs" ? "fine unverified" : "fine"}>
+          {codeSet === "vg33e" ? t.refFromManual(138) : codeSet === "qd32eti" ? t.refQd32Source : codeSet === "zd30ddti" ? t.refZd30Source : t.refUnverified}
+        </p>
+        <CodeTable
+          t={t}
+          lang={lang}
+          codes={codeSet === "vg33e" ? vg33e : codeSet === "qd32eti" ? QD32ETI_CODES : codeSet === "zd30ddti" ? ZD30DDTI_CODES : ABS_CODES}
+        />
+        {(codeSet === "qd32eti" || codeSet === "zd30ddti") && (
+          <ul className="fine notes">
+            {(codeSet === "qd32eti" ? QD32ETI_NOTES : ZD30DDTI_NOTES).map((n, i) => (
+              <li key={i}>{n[lang]}</li>
+            ))}
+          </ul>
+        )}
         {codeSet === "abs" && (
           <ul className="fine notes">
             {ABS_NOTES.map((n, i) => (
@@ -188,6 +243,19 @@ export function Reference({ t, lang, engine }: { t: Dict; lang: Lang; engine?: s
           </ul>
         )}
       </section>
+
+      {(eng === "qd32eti" || eng === "zd30ddti") && (
+        <section>
+          <h3 className="band-title">
+            <span>
+              {t.refMonitor} · {t.refEngines[eng]}
+            </span>
+            <small>{t.refMonitorHint}</small>
+          </h3>
+          <p className="fine">{eng === "qd32eti" ? t.refQd32MonSource : t.refZd30MonSource}</p>
+          <MonitorTable t={t} lang={lang} items={eng === "qd32eti" ? QD32_MONITOR : ZD30_MONITOR} />
+        </section>
+      )}
 
       <section>
         <h3 className="band-title">

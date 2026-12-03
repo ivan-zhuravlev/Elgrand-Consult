@@ -265,6 +265,66 @@ export const VQ35_PINS: Pin[] = [
   { pins: "115 (K-LINE)", name: l("K-LINE (Consult)", "K-LINE (Consult)"), values: l("Consult подключён ≈6 В — питание · нет ≈6,8 В", "Consult connected ≈6 V to supply · not ≈6.8 V"), page: 171 },
 ];
 
+/// What the Nissan CONSULT tester shows on its data monitor for the diesel units, from the factory
+/// manuals for the E50 (Japanese). Names as on the tester's screen. These say which signals the
+/// unit reports and their reference values — not which Consult register holds them.
+export interface MonitorItem {
+  item: string;
+  name: L;
+  unit: string;
+  idle: L;
+  rpm2000?: L;
+}
+
+const ONOFF = "ON/OFF";
+const sw = (ru: string, en: string): L => l(ru, en);
+
+export const QD32_MONITOR: MonitorItem[] = [
+  { item: "RPMセンサ・TDC", name: l("Обороты по датчику ВМТ", "Engine speed, TDC sensor"), unit: "rpm", idle: l("ХХ: 2WD 700, 4WD 750 (N или P)", "idle: 2WD 700, 4WD 750 (N or P)") },
+  { item: "RPMセンサ・TDC(R)", name: l("Обороты по интервалу импульсов датчика ВМТ", "Engine speed from TDC pulse interval"), unit: "rpm", idle: l("как выше", "as above") },
+  { item: "RPMセンサ・NP", name: l("Обороты по датчику на ТНВД", "Engine speed, pump sensor"), unit: "rpm", idle: l("как выше", "as above") },
+  { item: "スイオンセンサ", name: l("Температура ОЖ", "Coolant temperature"), unit: "°C", idle: l("прогретый: ≈80 и выше", "warm: ≈80 or more") },
+  { item: "シャソクセンサ", name: l("Скорость", "Vehicle speed"), unit: "km/h", idle: l("почти как спидометр", "close to the speedometer") },
+  { item: "ネンオンセンサ", name: l("Температура топлива", "Fuel temperature"), unit: "°C", idle: l("прогретый: ≈40 и выше", "warm: ≈40 or more") },
+  { item: "アクセルセンサ", name: l("Датчик акселератора", "Accelerator sensor"), unit: "V", idle: l("отпущена ≈0,45 · до упора ≈4,2", "released ≈0.45 · floored ≈4.2") },
+  { item: "フルSW", name: l("Выключатель полного открытия", "Full-throttle switch"), unit: ONOFF, idle: sw("до упора ON, иначе OFF", "floored ON, otherwise OFF") },
+  { item: "アクセルペダルSW", name: l("Выключатель педали", "Accelerator pedal switch"), unit: "CLOSE/OPEN", idle: sw("отпущена CLOSE · нажата OPEN", "released CLOSE · pressed OPEN") },
+  { item: "アイドルSW", name: l("Выключатель ХХ", "Idle switch"), unit: ONOFF, idle: sw("отпущена ON · нажата OFF", "released ON · pressed OFF") },
+  { item: "ジツフンシャリョウ", name: l("Фактическая подача (датчик положения управляющей муфты)", "Actual injection quantity (control sleeve sensor)"), unit: "V", idle: l("≈1,0–3,5", "≈1.0–3.5") },
+  { item: "バッテリデンアツ", name: l("Напряжение питания блока", "ECU supply voltage"), unit: "V", idle: l("≈11–14", "≈11–14") },
+  { item: "ニュートラルSW", name: l("Выключатель нейтрали", "Neutral switch"), unit: ONOFF, idle: sw("N или P — ON", "N or P — ON") },
+  { item: "スターターシンゴウ", name: l("Сигнал стартера", "Starter signal"), unit: ONOFF, idle: sw("START — ON", "START — ON") },
+  { item: "エアコンシンゴウ", name: l("Сигнал кондиционера", "A/C signal"), unit: ONOFF, idle: sw("кондиционер вкл. — ON", "A/C on — ON") },
+  { item: "IGN SW", name: l("Замок зажигания", "Ignition switch"), unit: ONOFF, idle: sw("зажигание вкл. — ON", "key on — ON") },
+  { item: "ウオームUP SW", name: l("Выключатель прогрева", "Heat-up switch"), unit: ONOFF, idle: sw("выключатель прогрева вкл. — ON", "heat-up switch on — ON") },
+  { item: "エアフローメータ", name: l("Расходомер воздуха", "Air flow meter"), unit: "V", idle: l("≈2,0–2,3", "≈2.0–2.3"), rpm2000: l("≈2,7–3,1", "≈2.7–3.1") },
+  { item: "ジツフンシャジキ", name: l("Фактический момент впрыска (расчёт блока; «−» — после ВМТ)", "Actual injection timing (ECU estimate; minus = ATDC)"), unit: "°", idle: l("≈−9…−13", "≈−9…−13"), rpm2000: l("≈−6…−14", "≈−6…−14") },
+  { item: "フンシャジキSOL/V", name: l("Скважность клапана управления моментом впрыска", "Injection timing control valve duty"), unit: "%", idle: l("≈50–65", "≈50–65") },
+  { item: "レボユニドライバ", name: l("Схема обработки оборотов в блоке", "ECU revolution unit"), unit: "", idle: l("работает / не работает", "working / not working") },
+  { item: "フューエルカットS/V", name: l("Клапан отсечки топлива", "Fuel cut solenoid"), unit: ONOFF, idle: sw("зажигание вкл. — ON", "key on — ON") },
+  { item: "エアコンリレー", name: l("Реле кондиционера", "A/C relay"), unit: ONOFF, idle: sw("кондиционер вкл. — ON", "A/C on — ON") },
+  { item: "グローリレー1", name: l("Реле свечей накаливания 1", "Glow relay 1"), unit: ONOFF, idle: sw("реле работает — ON", "relay on — ON") },
+  { item: "ラジエータファン", name: l("Вентилятор радиатора", "Radiator fan"), unit: ONOFF, idle: sw("вращается — ON (ранние машины: Low/OFF)", "running — ON (early cars: Low/OFF)") },
+  { item: "EGRソレノイドA", name: l("Клапан EGR A", "EGR solenoid A"), unit: ONOFF, idle: sw("работает — ON", "on — ON") },
+  { item: "スロットルリレーA", name: l("Реле дросселя A", "Throttle relay A"), unit: ONOFF, idle: sw("работает — ON", "on — ON") },
+  { item: "タイキアツセンサ", name: l("Атмосферное давление (датчик в блоке; карта JJ953 и новее)", "Barometric pressure (sensor in the unit; card JJ953 or later)"), unit: "kg/cm²", idle: l("0 м ≈1,026 · 1000 м ≈0,907 · 1500 м ≈0,848 · 2000 м ≈0,799", "0 m ≈1.026 · 1000 m ≈0.907 · 1500 m ≈0.848 · 2000 m ≈0.799") },
+];
+
+/// Only the part of the ZD30DDTi list printed on EC-41 (the scan ends there).
+export const ZD30_MONITOR: MonitorItem[] = [
+  { item: "RPMセンサ・TDC", name: l("Обороты по датчику ВМТ", "Engine speed, TDC sensor"), unit: "rpm", idle: l("прогретый, ХХ: ≈750", "warm, idle: ≈750") },
+  { item: "RPMセンサ・NP", name: l("Обороты по датчику ТНВД", "Engine speed, pump sensor"), unit: "rpm", idle: l("прогретый, ХХ: ≈750", "warm, idle: ≈750") },
+  { item: "スイオンセンサ", name: l("Температура ОЖ", "Coolant temperature"), unit: "°C", idle: l("прогретый: ≈80 и выше", "warm: ≈80 or more") },
+  { item: "シャソクセンサ", name: l("Скорость", "Vehicle speed"), unit: "km/h", idle: l("почти как спидометр", "close to the speedometer") },
+  { item: "ネンオンセンサ", name: l("Температура топлива", "Fuel temperature"), unit: "°C", idle: l("прогретый: ≈40", "warm: ≈40") },
+  { item: "アクセルセンサ", name: l("Датчик акселератора", "Accelerator sensor"), unit: "V", idle: l("зажигание вкл.: отпущена ≈0,4–0,5 · до упора ≈4", "key on: released ≈0.4–0.5 · floored ≈4") },
+  { item: "フルSW", name: l("Выключатель полного открытия", "Full-throttle switch"), unit: ONOFF, idle: sw("отпущена OFF · до упора ON", "released OFF · floored ON") },
+  { item: "アクセルペダルSW", name: l("Выключатель педали", "Accelerator pedal switch"), unit: "CLOSE/OPEN", idle: sw("отпущена CLOSE · нажата OPEN", "released CLOSE · pressed OPEN") },
+  { item: "アイドルSW", name: l("Выключатель ХХ", "Idle switch"), unit: ONOFF, idle: sw("отпущена ON · нажата OFF", "released ON · pressed OFF") },
+  { item: "スピルバルブ", name: l("Перепускной клапан ТНВД", "Pump spill valve"), unit: "°CA", idle: l("прогретый, ХХ: ≈13", "warm, idle: ≈13"), rpm2000: l("≈18", "≈18") },
+  { item: "バッテリデンアツ", name: l("Напряжение питания блока", "ECU supply voltage"), unit: "V", idle: l("зажигание вкл., двигатель стоит: ≈11–14", "key on, engine off: ≈11–14") },
+];
+
 /// What the manual gives per engine for Reference. VG33E keeps its own sections above.
 export const ENGINE_NOTES: Record<Exclude<EngineKey, "vg33e">, L> = {
   vq35de: l(

@@ -23,8 +23,8 @@ No car or cable? Press **Simulator**: it plays back a real Elgrand E50 recording
 | Engine | What works |
 |---|---|
 | **VG33E** — reference | Everything: checked on a car, service-manual specs, code descriptions, guided checks, automatic analysis |
-| **QD32ETi** (diesel) | Not checked on a car yet. Recognised by part number. No register map for the diesel unit has been published, so there are no petrol names (rpm, MAF, O2…): every register is shown as it is — number, value 0–255, hex and bits. You can name a register and give it a formula in the Advanced section. Codes are read and cleared as usual; their table is in Reference. Reference also has the ECU pin voltages (pp. 151–154); idle 700 rpm (2WD) / 750 (4WD), 825 with A/C; injection pump plunger lift 0.275 ± 0.02 mm; smoke opacity up to 40 % (p. 150) |
-| **ZD30DDTi** (diesel) | Not checked on a car yet. As with the QD32ETi: recognised by part number, registers undecoded, codes read and cleared. In Reference: ECU pin voltages (pp. 160–163); idle 700 rpm, 825 with A/C; smoke opacity below 25 % (p. 157) |
+| **QD32ETi** (diesel) | Not checked on a car yet. Recognised by part number. No register map for the diesel unit has been published, so there are no petrol names (rpm, MAF, O2…): every register is shown as it is — number, value 0–255, hex and bits. You can name a register and give it a formula in the Advanced section. Codes are read and cleared as usual; the code table and the Consult tester's parameter list with reference values are in Reference, from the Nissan factory manual for the E50. Reference also has the ECU pin voltages (pp. 151–154); idle 700 rpm (2WD) / 750 (4WD), 825 with A/C; injection pump plunger lift 0.275 ± 0.02 mm; smoke opacity up to 40 % (p. 150) |
+| **ZD30DDTi** (diesel) | Not checked on a car yet. As with the QD32ETi: recognised by part number, registers undecoded, codes read and cleared. Its codes are four-digit (0103…1004); the table and the start of the tester's parameter list are in Reference, from the Nissan factory manual for the E50. In Reference: ECU pin voltages (pp. 160–163); idle 700 rpm, 825 with A/C; smoke opacity below 25 % (p. 157) |
 | **VQ35DE** | Not checked on a car yet. Mark the part number by hand with **"This is a VQ35DE"** (the mark can be removed). Parameters come from the generic Nissan table, timing is shown raw, no data-monitor specs. Reference has the ECU pin voltages (pp. 167–171); the VQ35DE chapter has no idle speed or timing spec |
 
 Printed page numbers of the "Nissan Elgrand E50 1997–2002" manual, each engine from its own chapter.
@@ -132,7 +132,7 @@ recordings, logs, checks and the program log; the program itself never sends any
 
 Consult I protocol from public descriptions; reference values and codes from the "Nissan Elgrand E50
 1997–2002" service manual («Автонавигатор», 2014), each engine from its own chapter, with page numbers. Details:
-[protocol](docs/protocol.md), [E50 reference values](docs/e50-reference.md),
+[protocol](docs/protocol.md), [E50 reference values](docs/e50-reference.md), [diesels](docs/diesel.md),
 [recording format](docs/recording-format.md), [changelog](CHANGELOG.md),
 [for developers](docs/DEVELOPMENT.md).
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ClearResult, FaultCode } from "./api";
 import { formatValue } from "./format";
 import { paramName, type Dict, type Lang } from "./i18n";
+import type { RefCode } from "./codesRef";
 import { CODE_CHECKS, PINS } from "./manual";
 import { PinTable } from "./Reference";
 
@@ -11,6 +12,10 @@ interface Props {
   at: boolean;
   /// An engine without a profile: the VG33E descriptions are not shown.
   generic?: boolean;
+  /// Diesel QD32ETi: descriptions from its factory table (not checked against a car).
+  refCodes?: RefCode[];
+  /// Note shown under the list instead of the generic one.
+  note?: string;
   t: Dict;
   lang: Lang;
   codes: FaultCode[] | null;
@@ -46,7 +51,8 @@ function WhatToCheck({ t, lang, code, latest, units }: { t: Dict; lang: Lang; co
   );
 }
 
-export function Codes({ at, generic = false, t, lang, codes, busy, latest, units, onRead, onClear }: Props) {
+export function Codes({ at, generic = false, refCodes, note, t, lang, codes, busy, latest, units, onRead, onClear }: Props) {
+  const ref = (code: string) => refCodes?.find((r) => r.code === code);
   const [confirming, setConfirming] = useState(false);
   const [cleared, setCleared] = useState<ClearResult | null>(null);
   const list = (c: FaultCode[]) => (c.length ? c.map((x) => x.code).join(", ") : t.clear.none);
@@ -119,12 +125,15 @@ export function Codes({ at, generic = false, t, lang, codes, busy, latest, units
             <li key={c.code} className="code">
               <span className="code-disc">{c.code}</span>
               <div className="code-body">
-                <div className="code-name">{known(c.code)?.name ?? (at ? `${t.units2.at} 0x${c.code}` : t.codeUnknown)}</div>
+                <div className="code-name">{known(c.code)?.name ?? ref(c.code)?.name[lang] ?? (at ? `${t.units2.at} 0x${c.code}` : t.codeUnknown)}</div>
                 <div className="muted">
                   {t.startsAgo(c.starts)}
                   {known(c.code) && <> · {known(c.code)?.lamp === null ? t.lampUnknown : known(c.code)?.lamp ? t.lampOn : t.lampOff}</>}
+                  {ref(c.code)?.lamp && <> · {t.refLamp}: {t.lamp[ref(c.code)!.lamp!]}</>}
                 </div>
                 {known(c.code) && <div className="code-when">{known(c.code)?.when}</div>}
+                {ref(c.code)?.when && <div className="code-when">{ref(c.code)?.when?.[lang]}</div>}
+                {ref(c.code)?.where && <div className="fine">{t.refWhere}: {ref(c.code)?.where?.[lang]}</div>}
                 {known(c.code)?.source && <div className="fine">{known(c.code)?.source}</div>}
                 {!at && !generic && <WhatToCheck t={t} lang={lang} code={c.code} latest={latest} units={units} />}
               </div>
@@ -132,7 +141,7 @@ export function Codes({ at, generic = false, t, lang, codes, busy, latest, units
           ))}
         </ul>
       )}
-      {(at || generic) && <p className="fine unverified">{at ? t.atCodesNote : t.genericCodesNote}</p>}
+      {(at || generic) && <p className="fine unverified">{at ? t.atCodesNote : (note ?? t.genericCodesNote)}</p>}
     </div>
   );
 }

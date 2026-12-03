@@ -30,6 +30,7 @@ import { LONG_HISTORY_MS, Trends } from "./Trends";
 import { activeAlarms, useAlarms, useAlarmSound } from "./alarms";
 import { speedFactor, useSpeedCal } from "./speedCal";
 import { formulaLive, formulaParams, getAdvanced, useAdvanced } from "./advancedSettings";
+import { QD32ETI_CODES } from "./codesRef";
 import { addVg33ePart, setVq35dePart, vg33eParts, vq35deParts } from "./vg33eParts";
 import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
 
@@ -562,6 +563,8 @@ export function App() {
               <Codes
                 at={conn.unit === "at"}
                 generic={!conn.recognized}
+                refCodes={conn.diesel && conn.engine === "QD32ETi" ? QD32ETI_CODES : undefined}
+                note={conn.diesel ? (conn.engine === "QD32ETi" ? t.qd32CodesNote : t.zd30CodesNote) : undefined}
                 t={t}
                 lang={lang}
                 codes={codes}
