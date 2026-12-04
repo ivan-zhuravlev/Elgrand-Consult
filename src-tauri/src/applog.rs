@@ -321,10 +321,19 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
                 s(f, "source")
             };
             let at = s(f, "unit") == "at";
+            let rts = if f.get("rts").and_then(Value::as_bool) == Some(true) {
+                match lang {
+                    Ru => ", линия RTS включена",
+                    En => ", RTS line on",
+                    Ja => "、RTS 線 ON",
+                }
+            } else {
+                ""
+            };
             match lang {
-                Ru => format!("Подключение: {src}, {}", unit(at)),
-                En => format!("Connecting: {src}, {}", unit(at)),
-                Ja => format!("接続開始: {src}、{}", unit(at)),
+                Ru => format!("Подключение: {src}, {}{rts}", unit(at)),
+                En => format!("Connecting: {src}, {}{rts}", unit(at)),
+                Ja => format!("接続開始: {src}、{}{rts}", unit(at)),
             }
         }
         "connected" => {
@@ -496,10 +505,31 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
             };
             let (yes, no) = (names("answered"), names("silent"));
             let dash = |x: String| if x.is_empty() { "—".to_string() } else { x };
+            let rts = if f.get("rts").and_then(Value::as_bool) == Some(true) {
+                match lang {
+                    Ru => " (линия RTS включена)",
+                    En => " (RTS line on)",
+                    Ja => "（RTS 線 ON）",
+                }
+            } else {
+                ""
+            };
             match lang {
-                Ru => format!("Поиск блоков: отвечают — {}; молчат — {}", dash(yes), dash(no)),
-                En => format!("Unit finder: answering — {}; silent — {}", dash(yes), dash(no)),
-                Ja => format!("ユニット検索: 応答あり — {}、応答なし — {}", dash(yes), dash(no)),
+                Ru => format!(
+                    "Поиск блоков{rts}: отвечают — {}; молчат — {}",
+                    dash(yes),
+                    dash(no)
+                ),
+                En => format!(
+                    "Unit finder{rts}: answering — {}; silent — {}",
+                    dash(yes),
+                    dash(no)
+                ),
+                Ja => format!(
+                    "ユニット検索{rts}: 応答あり — {}、応答なし — {}",
+                    dash(yes),
+                    dash(no)
+                ),
             }
         }
         "disconnect" => match lang {

@@ -75,7 +75,7 @@ log (Advanced → exchange log) — that is how its specs can be added.
 | **Speed** | Checked against GPS; correction for non-stock wheels — from tyre sizes or a factor |
 | **Advanced** | Register monitor (dec/hex/bits), your own formulas for registers, extra registers to read, your own fast list — all read-only |
 | **Link** | If the cable slips out, the app gets the link back by itself (up to a minute) and keeps the same recording |
-| **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure) |
+| **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure). On the author's car the A/T unit does not answer yet; to try, the advanced options have "Raise the cable's RTS line" |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages; clearing codes with confirmation, saved to the log first |
 | **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light (with a formula to convert to degrees), battery against a multimeter, compression |
 | **Recordings** | Every drive is saved automatically; marks on the way; your own note per recording; search (title, date, note, codes); trimming and deleting; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |

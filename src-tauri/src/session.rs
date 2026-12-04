@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::io::BufWriter;
+use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -39,6 +39,8 @@ struct Session {
     at: bool,
     /// Params in the fast list: the profile's, or the user's choice (advanced section).
     fast: Vec<String>,
+    /// The cable's RTS line raised (advanced section experiment); kept for link restore.
+    rts: bool,
 }
 
 impl Session {
@@ -348,7 +350,9 @@ pub async fn find_units(
     app: AppHandle,
     state: State<'_, AppState>,
     source: String,
+    rts: Option<bool>,
 ) -> CmdResult<Vec<UnitProbe>> {
+    let rts = rts.unwrap_or(false);
     let mut conn = lock(&state.conn)?;
     stop_thread(&mut conn);
     finish_recording(&state.rec);
@@ -356,7 +360,7 @@ pub async fn find_units(
     let link: BoxLink = if source == SIMULATOR {
         Box::new(DemoLink::new(None))
     } else {
-        Box::new(SerialLink::open(&source).map_err(|e| ui_error("port", format!("{source}: {e}")))?)
+        Box::new(SerialLink::open(&source, rts).map_err(|e| ui_error("port", format!("{source}: {e}")))?)
     };
     let mut ecu = Ecu::new(link);
     let found = probe_units(&mut ecu, |done, total| {
@@ -374,6 +378,7 @@ pub async fn find_units(
         serde_json::json!({
             "source": source,
             "simulated": source == SIMULATOR,
+            "rts": rts,
             "answered": found.iter().filter(|u| u.answered).map(|u| u.unit).collect::<Vec<_>>(),
             "silent": found.iter().filter(|u| !u.answered).map(|u| u.unit).collect::<Vec<_>>(),
         }),
@@ -395,8 +400,10 @@ pub async fn connect(
     vg33e_parts: Option<Vec<String>>,
     vq35de_parts: Option<Vec<String>>,
     extra_regs: Option<Vec<u8>>,
+    rts: Option<bool>,
 ) -> CmdResult<ConnectInfo> {
     let at = unit.as_deref() == Some("at");
+    let rts = rts.unwrap_or(false);
     crate::applog::event(
         "connect",
         serde_json::json!({
@@ -405,6 +412,7 @@ pub async fn connect(
             "unit": if at { "at" } else { "engine" },
             "fullCheck": full_check,
             "trace": trace,
+            "rts": rts,
         }),
     );
     let mut conn = lock(&state.conn)?;
@@ -425,14 +433,18 @@ pub async fn connect(
         };
         Box::new(DemoLink::new(rec))
     } else {
-        Box::new(SerialLink::open(&source).map_err(|e| ui_error("port", format!("{source}: {e}")))?)
+        Box::new(SerialLink::open(&source, rts).map_err(|e| ui_error("port", format!("{source}: {e}")))?)
     };
     let mut trace_file = None;
     if trace {
         let name = format!("{} exchange.txt", Local::now().format("%Y-%m-%d %H-%M"));
         let path = files::app_dir(&app, TRACES_DIR)?.join(&name);
         let file = File::create(&path).map_err(|e| ui_error("files", e.to_string()))?;
-        link = Box::new(TraceLink::new(link, BufWriter::new(file)));
+        let mut out = BufWriter::new(file);
+        if rts && !simulated {
+            let _ = writeln!(out, "# cable RTS line: on");
+        }
+        link = Box::new(TraceLink::new(link, out));
         trace_file = Some(name);
     }
     let progress = |stage: &'static str, done: usize, total: usize| {
@@ -585,6 +597,7 @@ pub async fn connect(
         init_byte,
         at,
         fast: profile.fast.iter().map(|s| s.to_string()).collect(),
+        rts,
         profile,
     }));
     Ok(info)
@@ -720,7 +733,7 @@ fn restore_link(session: &mut Session, stop: &AtomicBool, limit: Duration) -> bo
         let mut result = attempt(&mut session.ecu, session.at);
         if matches!(&result, Err(e) if e.kind() == "io") && !session.simulated {
             // The exchange log, if it was on, stops here: the new port is opened without it.
-            match SerialLink::open(&session.source) {
+            match SerialLink::open(&session.source, session.rts) {
                 Ok(link) => {
                     session.ecu = Ecu::new(Box::new(link));
                     result = attempt(&mut session.ecu, session.at);
@@ -1098,6 +1111,7 @@ mod tests {
             init_byte,
             at: false,
             fast: Vec::new(),
+            rts: false,
         }
     }
 

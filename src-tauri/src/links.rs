@@ -8,7 +8,9 @@ use consult::recording::{parse_csv, Recording, E50_IDLE_CSV};
 use consult::{Link, SimEcu};
 use serialport::{DataBits, FlowControl, Parity, SerialPort, StopBits};
 
-/// A Consult cable on a serial port: 9600 baud, 8N1.
+/// A Consult cable on a serial port: 9600 baud, 8N1. `rts`: raise the cable's RTS line after
+/// opening (an experiment for the A/T unit: in one capture it answered only with RTS on). Off
+/// leaves the line as the driver sets it, as before.
 pub struct SerialLink {
     port: Box<dyn SerialPort>,
     buf: VecDeque<u8>,
@@ -16,7 +18,7 @@ pub struct SerialLink {
 }
 
 impl SerialLink {
-    pub fn open(name: &str) -> io::Result<Self> {
+    pub fn open(name: &str, rts: bool) -> io::Result<Self> {
         let timeout = Duration::from_millis(100);
         let port = serialport::new(name, 9600)
             .data_bits(DataBits::Eight)
@@ -26,6 +28,10 @@ impl SerialLink {
             .timeout(timeout)
             .open()
             .map_err(io::Error::from)?;
+        let mut port = port;
+        if rts {
+            port.write_request_to_send(true).map_err(io::Error::from)?;
+        }
         Ok(SerialLink {
             port,
             buf: VecDeque::new(),

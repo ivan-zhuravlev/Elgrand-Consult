@@ -214,6 +214,8 @@ export const ja: Dict = {
   simBuiltIn: "内蔵記録: E50 アイドリング（11月30日）",
   advanced: "詳細設定",
   traceOpt: "ECU との通信ログを保存（デバッグ用）",
+  rtsOpt: "ケーブルの RTS 線を ON にする（A/T 用の試験）",
+  rtsHint: "試験用です。ある記録では日産の A/T ユニットが RTS 線 ON のときだけ応答しました。ユニットには何も書き込みません。ケーブルの信号レベルが変わるだけです。エンジン側が応答しなくなったらチェックを外してください。",
   fullCheckOpt: "全レジスタを再確認",
   fromCache: "この ECU のレジスタは保存済みの情報を使用",
   traceOn: (f: string) => `通信ログ: ${f}`,

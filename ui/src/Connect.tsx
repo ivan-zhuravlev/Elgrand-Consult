@@ -20,6 +20,8 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
   const [sim, setSim] = useState<string>(simRecording ?? "");
   const [trace, setTrace] = useState(false);
   const [fullCheck, setFullCheck] = useState(false);
+  // Experiment for the A/T unit: raise the cable's RTS line. Off by default, not remembered.
+  const [rts, setRts] = useState(false);
   const [unit, setUnit] = useState<Unit>("engine");
   const [finding, setFinding] = useState(false);
   // Kept in state: the block is re-created after a search and must stay open.
@@ -32,7 +34,7 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
     setFound(null);
     setFindError(null);
     try {
-      setFound(await backend.findUnits(port || SIMULATOR));
+      setFound(await backend.findUnits(port || SIMULATOR, rts));
     } catch (e) {
       const err = asUiError(e);
       setFindError(t.errors[err.kind] ?? err.message);
@@ -62,6 +64,7 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
     simRecording: simulated && sim && unit === "engine" ? sim : null,
     fullCheck,
     trace,
+    rts: !simulated && rts,
   });
 
   const pct = progress ? (progress.total ? progress.done / progress.total : 0) : 0;
@@ -155,6 +158,11 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
                 <input type="checkbox" checked={fullCheck} onChange={(e) => setFullCheck(e.target.checked)} />
                 {t.fullCheckOpt}
               </label>
+              <label className="check">
+                <input type="checkbox" checked={rts} onChange={(e) => setRts(e.target.checked)} />
+                {t.rtsOpt}
+              </label>
+              {rts && <p className="fine unverified">{t.rtsHint}</p>}
               <div className="finder">
                 <button className="secondary small" onClick={find}>
                   {t.finder.button(port || t.simulator)}
