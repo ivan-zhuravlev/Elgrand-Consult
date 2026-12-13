@@ -209,6 +209,10 @@ struct Progress {
 }
 
 fn stop_thread(conn: &mut Conn) -> bool {
+    // Only a running stream is taken out: a connection that is just open stays as it is.
+    if !matches!(conn, Conn::Live { .. }) {
+        return false;
+    }
     if let Conn::Live { stop, join } = std::mem::replace(conn, Conn::None) {
         stop.store(true, Ordering::Relaxed);
         if let Ok(session) = join.join() {
@@ -229,6 +233,19 @@ fn finish_recording(rec: &SharedRecorder) -> Option<String> {
         serde_json::json!({ "file": r.file, "seconds": r.start.elapsed().as_secs_f64().round(), "dropped": r.dropped }),
     );
     Some(r.file)
+}
+
+/// Wraps `link` so that every byte goes to a new file in the exchange logs folder. The name has
+/// the time to the second and what is being done, so two logs never share a file.
+fn open_trace(app: &AppHandle, link: BoxLink, what: &str, rts: bool) -> CmdResult<(BoxLink, String)> {
+    let name = format!("{} {what} exchange.txt", Local::now().format("%Y-%m-%d %H-%M-%S"));
+    let path = files::app_dir(app, TRACES_DIR)?.join(&name);
+    let file = File::create(&path).map_err(|e| ui_error("files", e.to_string()))?;
+    let mut out = BufWriter::new(file);
+    if rts {
+        let _ = writeln!(out, "# cable RTS line: on");
+    }
+    Ok((Box::new(TraceLink::new(link, out)), name))
 }
 
 /// Supported registers for each ECU part number, so later connections skip the full check.
@@ -351,17 +368,21 @@ pub async fn find_units(
     state: State<'_, AppState>,
     source: String,
     rts: Option<bool>,
+    trace: Option<bool>,
 ) -> CmdResult<Vec<UnitProbe>> {
     let rts = rts.unwrap_or(false);
     let mut conn = lock(&state.conn)?;
     stop_thread(&mut conn);
     finish_recording(&state.rec);
     *conn = Conn::None;
-    let link: BoxLink = if source == SIMULATOR {
+    let mut link: BoxLink = if source == SIMULATOR {
         Box::new(DemoLink::new(None))
     } else {
         Box::new(SerialLink::open(&source, rts).map_err(|e| ui_error("port", format!("{source}: {e}")))?)
     };
+    if trace.unwrap_or(false) {
+        link = open_trace(&app, link, "units", rts && source != SIMULATOR)?.0;
+    }
     let mut ecu = Ecu::new(link);
     let found = probe_units(&mut ecu, |done, total| {
         let _ = app.emit(
@@ -381,6 +402,11 @@ pub async fn find_units(
             "rts": rts,
             "answered": found.iter().filter(|u| u.answered).map(|u| u.unit).collect::<Vec<_>>(),
             "silent": found.iter().filter(|u| !u.answered).map(|u| u.unit).collect::<Vec<_>>(),
+            "heard": found
+                .iter()
+                .filter(|u| !u.answered && !u.heard.is_empty())
+                .map(|u| serde_json::json!({ "unit": u.unit, "bytes": u.heard }))
+                .collect::<Vec<_>>(),
         }),
     );
     Ok(found)
@@ -437,14 +463,8 @@ pub async fn connect(
     };
     let mut trace_file = None;
     if trace {
-        let name = format!("{} exchange.txt", Local::now().format("%Y-%m-%d %H-%M"));
-        let path = files::app_dir(&app, TRACES_DIR)?.join(&name);
-        let file = File::create(&path).map_err(|e| ui_error("files", e.to_string()))?;
-        let mut out = BufWriter::new(file);
-        if rts && !simulated {
-            let _ = writeln!(out, "# cable RTS line: on");
-        }
-        link = Box::new(TraceLink::new(link, out));
+        let (traced, name) = open_trace(&app, link, if at { "AT" } else { "engine" }, rts && !simulated)?;
+        link = traced;
         trace_file = Some(name);
     }
     let progress = |stage: &'static str, done: usize, total: usize| {
@@ -585,6 +605,7 @@ pub async fn connect(
             "params": info.params.len(),
             "missing": info.missing.len(),
             "registersFromCache": info.from_cache,
+            "pacedInit": ecu.paced_init(),
         }),
     );
     *conn = Conn::Ready(Box::new(Session {
@@ -1113,6 +1134,17 @@ mod tests {
             fast: Vec::new(),
             rts: false,
         }
+    }
+
+    /// Reading codes with live data off must not drop the connection (it did until 0.24.0).
+    #[test]
+    fn stopping_the_stream_keeps_an_idle_connection() {
+        let mut conn = Conn::Ready(Box::new(session(None)));
+        assert!(!stop_thread(&mut conn));
+        assert!(matches!(conn, Conn::Ready(_)));
+        let mut none = Conn::None;
+        assert!(!stop_thread(&mut none));
+        assert!(matches!(none, Conn::None));
     }
 
     #[test]

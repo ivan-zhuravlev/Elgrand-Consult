@@ -339,9 +339,18 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
         "connected" => {
             let (pn, veh, eng) = (s(f, "partNumber"), s(f, "vehicle"), s(f, "engine"));
             let (p, miss) = (n(f, "params"), n(f, "missing"));
+            let paced = if f.get("pacedInit").and_then(Value::as_bool) == Some(true) {
+                match lang {
+                    Ru => ". Блок ответил только на подключение по одному байту",
+                    En => ". The unit answered only the byte-by-byte init",
+                    Ja => "。1 バイトずつの初期化にのみ応答",
+                }
+            } else {
+                ""
+            };
             match lang {
                 Ru => format!(
-                    "✓ Связь есть: {veh}{}, номер ЭБУ {pn}. Параметров: {p}{}",
+                    "✓ Связь есть: {veh}{}, номер ЭБУ {pn}. Параметров: {p}{}{paced}",
                     if eng.is_empty() {
                         " (двигатель не распознан)".into()
                     } else {
@@ -354,7 +363,7 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
                     }
                 ),
                 En => format!(
-                    "✓ Connected: {veh}{}, ECU part number {pn}. Parameters: {p}{}",
+                    "✓ Connected: {veh}{}, ECU part number {pn}. Parameters: {p}{}{paced}",
                     if eng.is_empty() {
                         " (engine not recognised)".into()
                     } else {
@@ -367,7 +376,7 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
                     }
                 ),
                 Ja => format!(
-                    "✓ 接続完了: {veh}{}、ECU 品番 {pn}。項目数 {p}{}",
+                    "✓ 接続完了: {veh}{}、ECU 品番 {pn}。項目数 {p}{}{paced}",
                     if eng.is_empty() {
                         "（エンジン不明）".into()
                     } else {
@@ -504,6 +513,23 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
                     .unwrap_or_default()
             };
             let (yes, no) = (names("answered"), names("silent"));
+            // Units that did not answer the init but sent something back.
+            let heard = f
+                .get("heard")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .map(|h| format!("{}: {}", unit_name(lang, s(h, "unit")), s(h, "bytes")))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                })
+                .filter(|x| !x.is_empty())
+                .map(|x| match lang {
+                    Ru => format!("; пришли байты — {x}"),
+                    En => format!("; bytes came back — {x}"),
+                    Ja => format!("、受信バイト — {x}"),
+                })
+                .unwrap_or_default();
             let dash = |x: String| if x.is_empty() { "—".to_string() } else { x };
             let rts = if f.get("rts").and_then(Value::as_bool) == Some(true) {
                 match lang {
@@ -516,17 +542,17 @@ fn sentence(lang: Lang, kind: &str, f: &Value) -> String {
             };
             match lang {
                 Ru => format!(
-                    "Поиск блоков{rts}: отвечают — {}; молчат — {}",
+                    "Поиск блоков{rts}: отвечают — {}; молчат — {}{heard}",
                     dash(yes),
                     dash(no)
                 ),
                 En => format!(
-                    "Unit finder{rts}: answering — {}; silent — {}",
+                    "Unit finder{rts}: answering — {}; silent — {}{heard}",
                     dash(yes),
                     dash(no)
                 ),
                 Ja => format!(
-                    "ユニット検索{rts}: 応答あり — {}、応答なし — {}",
+                    "ユニット検索{rts}: 応答あり — {}、応答なし — {}{heard}",
                     dash(yes),
                     dash(no)
                 ),

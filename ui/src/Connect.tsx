@@ -34,7 +34,7 @@ export function Connect({ t, busy, progress, simRecording, onConnect }: Props) {
     setFound(null);
     setFindError(null);
     try {
-      setFound(await backend.findUnits(port || SIMULATOR, rts));
+      setFound(await backend.findUnits(port || SIMULATOR, rts, trace));
     } catch (e) {
       const err = asUiError(e);
       setFindError(t.errors[err.kind] ?? err.message);

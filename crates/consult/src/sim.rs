@@ -25,6 +25,10 @@ pub struct SimConfig {
     pub rx_burst_limit: Option<usize>,
     /// Loses the n-th byte the ECU sends (0-based, counted over the whole session).
     pub lose_sent_byte: Option<u64>,
+    /// Assumption about the E50 A/T unit, not seen working yet: before init it answers `00` to
+    /// every `FF` and takes only the first byte of a longer write, so `FF FF EA` must come byte
+    /// by byte.
+    pub init_byte_by_byte: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +89,7 @@ impl SimEcu {
             supported,
             rx_burst_limit: Some(18),
             lose_sent_byte: None,
+            init_byte_by_byte: false,
         });
         for (reg, value) in [
             (0x00, 0),
@@ -139,6 +144,7 @@ impl SimEcu {
             ],
             rx_burst_limit: Some(18),
             lose_sent_byte: None,
+            init_byte_by_byte: false,
         });
         for (reg, value) in [
             (0x02, 23),  // 0.46 V
@@ -170,6 +176,8 @@ impl SimEcu {
             if self.last3 == [cmd::FRAME_START, cmd::FRAME_START, self.config.init_byte] {
                 self.ready = true;
                 self.out.push_back(!self.config.init_byte);
+            } else if self.config.init_byte_by_byte && b == cmd::FRAME_START {
+                self.out.push_back(0x00);
             }
             return;
         }
@@ -248,6 +256,9 @@ impl Link for SimEcu {
                 .rx_burst_limit
                 .is_some_and(|limit| bytes.len() > limit && i == limit)
             {
+                continue;
+            }
+            if self.config.init_byte_by_byte && !self.ready && i > 0 {
                 continue;
             }
             self.written.push(b);

@@ -228,7 +228,7 @@ export const mockBackend: Backend = {
       progressCbs.forEach((cb) => cb(p));
       await sleep(40);
     }
-    if (opts.unit === "at") return { ...atInfo, traceFile: opts.trace ? "2026-11-30 17-48 exchange.txt" : null };
+    if (opts.unit === "at") return { ...atInfo, traceFile: opts.trace ? "2026-11-30 17-48-05 AT exchange.txt" : null };
     // Preview of a diesel unit: ?ecu=diesel.
     if (new URLSearchParams(location.search).get("ecu") === "diesel") {
       const regs = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x11, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x21, 0x22, 0x23];
@@ -260,7 +260,7 @@ export const mockBackend: Backend = {
         traceFile: null,
       };
     }
-    return { ...info, simRecording: opts.simRecording, traceFile: opts.trace ? "2026-11-30 17-48 exchange.txt" : null };
+    return { ...info, simRecording: opts.simRecording, traceFile: opts.trace ? "2026-11-30 17-48-05 engine exchange.txt" : null };
   },
   async readCodes() {
     await sleep(200);

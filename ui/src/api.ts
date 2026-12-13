@@ -216,7 +216,7 @@ export interface Backend {
   trimRecording(file: string, fromMs: number, toMs: number): Promise<void>;
   openFolder(which: "recordings" | "traces" | "bundles" | "home"): Promise<void>;
   /// Tries the documented init bytes on the port and reports who answered.
-  findUnits(source: string, rts?: boolean): Promise<UnitProbe[]>;
+  findUnits(source: string, rts?: boolean, trace?: boolean): Promise<UnitProbe[]>;
   /// The program log as events, oldest first.
   readAppLog(): Promise<LogEvent[]>;
   /// Language of the readable program log file.
@@ -256,7 +256,7 @@ const tauriBackend: Backend = {
   exportBundle: () => invoke("export_bundle"),
   appLog: (line) => invoke("app_log", { line }),
   readAppLog: () => invoke("read_app_log"),
-  findUnits: (source, rts) => invoke("find_units", { source, rts: rts ?? false }),
+  findUnits: (source, rts, trace) => invoke("find_units", { source, rts: rts ?? false, trace: trace ?? false }),
   setLogLang: (lang) => invoke("set_log_lang", { lang }),
   saveLogTable: (csv) => invoke("save_log_table", { csv }),
   saveCheck: (check, summary, data) => invoke("save_check", { check, summary, data }),

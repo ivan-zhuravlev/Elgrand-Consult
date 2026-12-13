@@ -231,6 +231,7 @@ fn custom_config_works_without_e50_defaults() {
         supported: vec![0x08],
         rx_burst_limit: None,
         lose_sent_byte: None,
+        init_byte_by_byte: false,
     });
     let mut ecu = Ecu::new(sim);
     ecu.connect().expect("connect");
@@ -308,6 +309,33 @@ fn recorded_session_reads_back_and_replays() {
     let rec = session.to_recording(&profile.params);
     assert_eq!(rec.params.len(), supported.len());
     assert!(!rec.rows.is_empty());
+}
+
+/// A unit that takes the init only byte by byte (an assumption about the E50 A/T unit): the
+/// burst gets `00` back and fails, the paced init connects, and the next connect starts paced.
+#[test]
+fn init_byte_by_byte_when_the_burst_gets_no_answer() {
+    let mut sim = SimEcu::e50_at();
+    sim.config.init_byte_by_byte = true;
+    let mut ecu = Ecu::new(sim);
+    assert_eq!(ecu.connect_unit(&[cmd::INIT_AT]).expect("connect"), cmd::INIT_AT);
+    assert!(ecu.paced_init());
+    // Three bursts lost all but their first byte, then FF, FF, EA one at a time.
+    let w = &ecu.link().written;
+    assert_eq!(
+        &w[w.len() - 3..],
+        [cmd::FRAME_START, cmd::FRAME_START, cmd::INIT_AT]
+    );
+    assert!(ecu.fault_codes().expect("codes").is_empty());
+
+    // The engine ECU keeps connecting with the burst.
+    let mut engine = e50();
+    engine.connect().expect("connect");
+    assert!(!engine.paced_init());
+    assert_eq!(
+        engine.link().written,
+        [cmd::STOP, cmd::FRAME_START, cmd::FRAME_START, cmd::INIT_ENGINE]
+    );
 }
 
 /// The A/T ECU answers its own init and the same read commands.

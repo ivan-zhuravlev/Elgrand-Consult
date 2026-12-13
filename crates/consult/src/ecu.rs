@@ -41,6 +41,8 @@ pub struct Timing {
     pub init_attempts: u32,
     /// Silence that confirms the ECU has really stopped after `CF`.
     pub quiet: Duration,
+    /// Byte-by-byte init: how long to wait for an answer after each `FF` before the next byte.
+    pub pace: Duration,
 }
 
 impl Default for Timing {
@@ -50,6 +52,7 @@ impl Default for Timing {
             init: Duration::from_millis(600),
             init_attempts: 3,
             quiet: Duration::from_millis(60),
+            pace: Duration::from_millis(30),
         }
     }
 }
@@ -58,6 +61,8 @@ pub struct Ecu<L: Link> {
     link: L,
     timing: Timing,
     init_byte: Option<u8>,
+    /// The last init that worked was the byte-by-byte one.
+    paced_init: bool,
     dropped_frames: u64,
     /// Bytes that came back during the last failed init (at most 32), for diagnosing "no answer".
     init_heard: Vec<u8>,
@@ -73,6 +78,7 @@ impl<L: Link> Ecu<L> {
             link,
             timing,
             init_byte: None,
+            paced_init: false,
             dropped_frames: 0,
             init_heard: Vec::new(),
         }
@@ -125,27 +131,71 @@ impl<L: Link> Ecu<L> {
         Err(Error::NoAnswer)
     }
 
+    /// True if the unit answered only the byte-by-byte init (see `init`).
+    pub fn paced_init(&self) -> bool {
+        self.paced_init
+    }
+
+    /// Sends `FF FF <unit>` and waits for the inverted byte. First in one write, as the engine
+    /// ECU takes it. If that gets no answer, byte by byte with a pause after each `FF`: on the
+    /// E50 the A/T unit sent back `00 00` to the burst and nothing more (2026-12-13), and one
+    /// published A/T capture reads `FF FF EA` → `00 00 15` — as if the unit answers every byte and
+    /// misses what arrives meanwhile. An assumption until a unit answers this way. The bytes sent
+    /// are the same either way.
     fn init(&mut self, unit: u8) -> Result<bool> {
-        for _ in 0..self.timing.init_attempts {
-            self.link.discard_input()?;
-            self.link.write(&[cmd::FRAME_START, cmd::FRAME_START, unit])?;
-            let deadline = Instant::now() + self.timing.init;
-            while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-                match self.link.read(left)? {
-                    Some(b) if b == !unit => {
-                        self.settle()?;
-                        return Ok(true);
-                    }
-                    Some(b) => {
-                        if self.init_heard.len() < 32 {
-                            self.init_heard.push(b);
-                        }
-                    }
-                    None => break,
+        let order = if self.paced_init {
+            [true, false]
+        } else {
+            [false, true]
+        };
+        for paced in order {
+            let attempts = if paced {
+                self.timing.init_attempts.min(2)
+            } else {
+                self.timing.init_attempts
+            };
+            for _ in 0..attempts {
+                if self.init_once(unit, paced)? {
+                    self.paced_init = paced;
+                    return Ok(true);
                 }
             }
         }
         Ok(false)
+    }
+
+    fn init_once(&mut self, unit: u8, paced: bool) -> Result<bool> {
+        self.link.discard_input()?;
+        if paced {
+            for _ in 0..2 {
+                self.link.write(&[cmd::FRAME_START])?;
+                // Whatever comes back is kept for the "no answer" report, not checked.
+                if let Some(b) = self.link.read(self.timing.pace)? {
+                    self.heard(b);
+                }
+            }
+            self.link.write(&[unit])?;
+        } else {
+            self.link.write(&[cmd::FRAME_START, cmd::FRAME_START, unit])?;
+        }
+        let deadline = Instant::now() + self.timing.init;
+        while let Some(left) = deadline.checked_duration_since(Instant::now()) {
+            match self.link.read(left)? {
+                Some(b) if b == !unit => {
+                    self.settle()?;
+                    return Ok(true);
+                }
+                Some(b) => self.heard(b),
+                None => break,
+            }
+        }
+        Ok(false)
+    }
+
+    fn heard(&mut self, b: u8) {
+        if self.init_heard.len() < 32 {
+            self.init_heard.push(b);
+        }
     }
 
     /// Reads until the line has been silent for `quiet`, discarding everything.
