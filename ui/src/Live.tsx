@@ -360,6 +360,7 @@ function Tile({ t, p, value, series, now, ctx }: { t: Dict; p: ParamInfo; value?
             <span className="num">{formatValue(p.id, value)}</span>
             {p.unit === "raw" ? <span className="unit raw">{t.raw}</span> : <span className="unit">{unit}</span>}
           </div>
+          {p.assumed && <p className="tile-note" title={t.timingAssumed}>{t.timingAssumedShort}</p>}
           <Norms t={t} p={p} ctx={ctx} />
           {p.id.startsWith("o2_") && (
             <p className="swings">

@@ -77,7 +77,7 @@ log (Advanced → exchange log) — that is how its specs can be added.
 | **Link** | If the cable slips out, the app gets the link back by itself (up to a minute) and keeps the same recording |
 | **A/T** | Codes and live data from the A/T unit (gear, selector, fluid temperature, line pressure). On the author's car the A/T unit does not answer yet: it sends `00 00` back instead of the answer. The app then retries the connect byte by byte on its own (being tested); "Raise the cable's RTS line" stays in the advanced options, though it changed nothing on the author's car |
 | **Fault codes** | With description, detection condition and "what to check": ECU terminals and expected voltages; clearing codes with confirmation, saved to the log first |
-| **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light (with a formula to convert to degrees), battery against a multimeter, compression |
+| **Checks** | Step by step: idle speed, O2 sensor switching, throttle sensor, timing light (with a formula to convert to degrees; until a timing-light check, VG33E timing is shown by "70 − byte" with a note), battery against a multimeter, compression |
 | **Recordings** | Every drive is saved automatically; marks on the way; your own note per recording; search (title, date, note, codes); trimming and deleting; charts, comparing two recordings (before and after a repair), CSV export, playback in the simulator |
 | **Automatic analysis** | The app finds idle, 2000 rpm and driving in a recording and checks them against the specs; checks warm-up and the thermostat; you can mark your own segment |
 | **Report** | An A4 sheet with codes, checks, charts and notes — print or PDF for a workshop |

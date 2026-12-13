@@ -9,7 +9,7 @@ import { formatValue } from "./format";
 import type { Dict, Lang } from "./i18n";
 import type { Series } from "./Live";
 import { engineState, isWarm, lastWindow, o2Swings, stateHeld } from "./norms";
-import { formulaText, refreshTimingCal, setTimingCalEnabled, useTimingCal } from "./timingCal";
+import { ASSUMED_VG33E, formulaText, refreshTimingCal, setTimingCalEnabled, useTimingCal } from "./timingCal";
 import { setSpeedCal, speedFactor, tyreDiameter, useSpeedCal } from "./speedCal";
 import { Chart } from "./Chart";
 import { Icon } from "./Icon";
@@ -270,6 +270,12 @@ function TimingCheck({ ctx, saved }: BodyProps) {
         <span className="readout">
           {x("об/мин", "rpm")[lang]} <b className="num">{formatValue("rpm", rpm)}</b> · {x("УОЗ сырое (3 с)", "timing raw (3 s)")[lang]}{" "}
           <b className="num">{Number.isNaN(raw) ? "—" : raw.toFixed(1)}</b>
+          {!Number.isNaN(raw) && (
+            <>
+              {" "}
+              · 70 − raw = <b className="num">{(ASSUMED_VG33E.b - raw).toFixed(1)}°</b>
+            </>
+          )}
         </span>
         <input className="deg" value={deg} placeholder={x("градусы", "degrees")[lang]} onChange={(e) => setDeg(e.target.value)} />
         <SaveButton
@@ -309,12 +315,21 @@ function TimingCheck({ ctx, saved }: BodyProps) {
         ) : cal.points.length === 1 ? (
           <span className="fine">
             {x("одна точка", "one point")[lang]}: {cal.points[0].degrees}° ↔ {cal.points[0].raw.toFixed(1)} raw.{" "}
-            {x("Если шкала — простой сдвиг, это было бы градусы = raw", "If the scale were a plain offset, this would be degrees = raw")[lang]}{" "}
-            {cal.points[0].degrees - cal.points[0].raw >= 0 ? "+" : "−"} {Math.abs(cal.points[0].degrees - cal.points[0].raw).toFixed(1)}
-            {x(", но это только догадка — нужна вторая точка.", ", but that is only a guess — a second point is needed.")[lang]}
+            {x("По формуле 70 − raw было бы", "By 70 − raw it would be")[lang]} {(ASSUMED_VG33E.b - cal.points[0].raw).toFixed(1)}° —{" "}
+            {Math.abs(ASSUMED_VG33E.b - cal.points[0].raw - cal.points[0].degrees) <= 2
+              ? x("сходится (в пределах 2°). Вторая точка на других оборотах подтвердит формулу окончательно.", "it agrees (within 2°). A second point at another speed will confirm the formula for good.")[lang]
+              : x("не сходится. Добавьте вторую точку — тогда программа построит формулу по вашим замерам.", "it does not agree. Add a second point and the app will build the formula from your readings.")[lang]}
           </span>
         ) : (
           <span className="fine">{x("пока нет точек", "no points yet")[lang]}</span>
+        )}
+        {!(cal.fit && cal.enabled) && (
+          <p className="fine">
+            {x(
+              "Сейчас УОЗ двигателя VG33E показывается по формуле 70 − raw: она выведена по записям с машины и стробоскопом не проверена. Ваша формула по замерам заменит её, когда вы её включите.",
+              "For now VG33E timing is shown by 70 − raw: it comes from the car's recordings and is not checked with a timing light. Your own formula from readings replaces it once you switch it on.",
+            )[lang]}
+          </p>
         )}
       </div>
       <SavedList saved={saved.filter((s) => s.check === "timing")} lang={lang} />

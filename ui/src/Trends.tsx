@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { asUiError, backend, type LoadedRecording, type ParamInfo, type RecordingInfo, type Series as RecSeries, type UiError } from "./api";
 import { DUTY, dutyParams, injDuty, withDuty } from "./derived";
-import { activeFit, calibrateRecording, useTimingCal } from "./timingCal";
+import { calibrateRecording, fitFor, useTimingCal } from "./timingCal";
 import { speedFactor, useSpeedCal } from "./speedCal";
 import { Chart, type Lane } from "./Chart";
 import { LiveBar, type LiveBarProps, type Series } from "./Live";
@@ -48,7 +48,7 @@ export function Trends(props: Props) {
   const { t, params, history, now, marks } = props;
   const chartable = [...params.filter((p) => p.unit !== "bits"), ...dutyParams(params)];
   const [pairs, setPairs] = useState<boolean>(() => load(PAIRS_KEY, false));
-  const timingFit = activeFit(useTimingCal());
+  const timingCal = useTimingCal();
   const speedK = speedFactor(useSpeedCal());
 
   // Reference: a past recording drawn in grey under the live lines.
@@ -65,6 +65,7 @@ export function Trends(props: Props) {
     if (!refFile) return;
     backend.loadRecording(refFile).then(setRefRaw, (e) => props.onError?.(asUiError(e)));
   }, [refFile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const timingFit = fitFor(timingCal, refRaw?.engine);
   const ref = useMemo(() => (refRaw ? calibrateRecording({ ...refRaw, series: withDuty(refRaw.series) }, timingFit, speedK) : null), [refRaw, timingFit, speedK]);
   const refMarks = ref ? [...new Set(ref.marks.map((m) => m.text))] : [];
   // Shift that puts the reference's chosen mark on the latest live mark with the same text.

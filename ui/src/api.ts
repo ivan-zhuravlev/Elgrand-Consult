@@ -49,6 +49,8 @@ export interface ParamInfo {
   regs?: number;
   bits: { bit: number; meaning: string }[];
   refs: Reference[];
+  /// Timing shown with the built-in VG33E formula (70 − raw), not checked with a timing light.
+  assumed?: boolean;
 }
 
 export type Unit = "engine" | "at";

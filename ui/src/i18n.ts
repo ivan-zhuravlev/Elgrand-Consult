@@ -103,6 +103,8 @@ const ru = {
   whatToCheck: "Что проверить",
   recNote: "Заметка к записи",
   timingByFormula: "УОЗ пересчитан в градусы по формуле стробоскопа: градусы =",
+  timingAssumed: "УОЗ в градусах по формуле «70 − байт». Формула выведена по записям с машины (на прогретом ХХ даёт 15°, как в руководстве); стробоскопом не проверена.",
+  timingAssumedShort: "70 − байт · не проверено стробоскопом",
   timingPoints: (n: number) => `точек: ${n}`,
   recNotePlaceholder: "Симптомы, погода, что меняли…",
   auto: {
@@ -689,6 +691,8 @@ const en: Dict = {
   whatToCheck: "What to check",
   recNote: "Note on this recording",
   timingByFormula: "Timing converted to degrees with the timing-light formula: degrees =",
+  timingAssumed: "Timing in degrees by the formula 70 − byte. The formula comes from the car's recordings (15° at warm idle, as in the manual); not checked with a timing light.",
+  timingAssumedShort: "70 − byte · not checked with a timing light",
   timingPoints: (n: number) => `points: ${n}`,
   recNotePlaceholder: "Symptoms, weather, what was changed…",
   auto: {

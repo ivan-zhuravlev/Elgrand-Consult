@@ -108,7 +108,9 @@ pub fn elgrand_e50() -> Profile {
     let mut params = params::engine();
     for p in &mut params {
         if p.id == "timing" {
-            // `110 − x` gives 51–57° at idle; raw until a timing-light check.
+            // `110 − x` gives 51–57° at idle, so the unit's byte is kept raw here and in recordings.
+            // The UI shows it as `70 − x` with a note (fits the car's recordings, not checked with
+            // a timing light) or by the user's own timing-light formula.
             p.decode = Decode::Raw;
             p.unit = "raw";
         }

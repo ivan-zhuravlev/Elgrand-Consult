@@ -32,7 +32,7 @@ import { speedFactor, useSpeedCal } from "./speedCal";
 import { formulaLive, formulaParams, getAdvanced, useAdvanced } from "./advancedSettings";
 import { QD32ETI_CODES, ZD30DDTI_CODES } from "./codesRef";
 import { addVg33ePart, setVq35dePart, vg33eParts, vq35deParts } from "./vg33eParts";
-import { activeFit, calibrateLive, calibrateParams, useTimingCal } from "./timingCal";
+import { calibrateLive, calibrateParams, fitFor, useTimingCal } from "./timingCal";
 
 const HISTORY_MS = 60_000;
 
@@ -279,8 +279,9 @@ export function App() {
     await connect(SIMULATOR, { unit: "engine", simRecording: file, fullCheck: false, trace: false });
   };
 
-  // The timing formula applies only where the unit shows timing raw (E50).
-  const fit = conn?.params.some((p) => p.id === "timing" && p.unit === "raw") ? activeFit(timingCal) : null;
+  // The timing formula applies only where the unit shows timing raw (E50): the user's own, or
+  // the built-in 70 − raw for the VG33E.
+  const fit = conn?.params.some((p) => p.id === "timing" && p.unit === "raw") ? fitFor(timingCal, conn.engine) : null;
   const [liveLatest, liveHistory] = formulaLive(...calibrateLive(latest.current, history.current, fit, speedK), adv.formulas);
   const longLive = tab === "trends" ? formulaLive(...calibrateLive(latest.current, longHistory.current, fit, speedK), adv.formulas)[1] : longHistory.current;
 

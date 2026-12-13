@@ -101,6 +101,8 @@ export const ja: Dict = {
   refPage: "頁",
   whatToCheck: "点検箇所",
   recNote: "記録メモ",
+  timingAssumed: "点火時期は「70 − バイト」の式で度に換算しています。実車の記録から導いた式で（暖機後アイドルで 15°、整備書どおり）、タイミングライトでは未確認です。",
+  timingAssumedShort: "70 − バイト · タイミングライト未確認",
   timingByFormula: "点火時期はタイミングライトの式で度に換算: 度 =",
   timingPoints: (n: number) => `測定点: ${n}`,
   recNotePlaceholder: "症状、天候、交換部品など…",

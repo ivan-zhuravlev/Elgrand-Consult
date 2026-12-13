@@ -1,7 +1,10 @@
-// Ignition timing formula from timing-light checks. The E50 timing register is shown raw because its
-// scaling is not confirmed; each saved "timing" check pairs a raw value with degrees read by a timing
-// light. With two or more different raw values a straight line `degrees = a·raw + b` is fitted, and
-// the user can switch it on. Recordings keep raw frames, so old recordings are recomputed too.
+// Ignition timing in degrees. The unit sends the E50 timing register raw. For the VG33E it is shown
+// as `70 − raw`: that fits every recording from the car (2026-12-01…12-13, about 100 000 frames —
+// 15° at warm idle as in the manual, 0…50° over the whole range, the byte never above 70), but no
+// timing light has confirmed it, so it carries a note. Each saved "timing" check pairs a raw value
+// with degrees read by a timing light; with two or more different raw values a straight line
+// `degrees = a·raw + b` is fitted, and the user can switch to it. Recordings keep raw frames, so old
+// recordings are recomputed too.
 
 import { useEffect, useState } from "react";
 
@@ -19,7 +22,12 @@ export interface TimingFit {
   points: TimingPoint[];
   /// Largest |measured − formula| over the points, degrees.
   maxResidual: number;
+  /// The built-in VG33E formula, not from the user's timing-light points.
+  assumed?: boolean;
 }
+
+/// `70 − raw` for the VG33E: fits the car's recordings, not checked with a timing light.
+export const ASSUMED_VG33E: TimingFit = { a: -1, b: 70, points: [], maxResidual: 0, assumed: true };
 
 export interface TimingCal {
   points: TimingPoint[];
@@ -64,6 +72,7 @@ export function fitTiming(points: TimingPoint[]): TimingFit | null {
 }
 
 export function formulaText(f: TimingFit): string {
+  if (f.assumed) return `${f.b} − raw`;
   const sign = f.b < 0 ? "−" : "+";
   return `${f.a.toFixed(3)} · raw ${sign} ${Math.abs(f.b).toFixed(1)}`;
 }
@@ -125,9 +134,15 @@ export function useTimingCal(): TimingCal {
   return cal;
 }
 
-/// The formula in use, or null.
+/// The user's timing-light formula if switched on, or null.
 export function activeFit(cal: TimingCal): TimingFit | null {
   return cal.enabled ? cal.fit : null;
+}
+
+/// The formula in use for a unit or recording of `engine`: the user's own if switched on, else
+/// the built-in one for the VG33E, else none (timing stays raw).
+export function fitFor(cal: TimingCal, engine: string | undefined): TimingFit | null {
+  return activeFit(cal) ?? (engine === "VG33E" ? ASSUMED_VG33E : null);
 }
 
 const DEG = "°BTDC";
@@ -148,7 +163,7 @@ export function calibrateRecording(rec: LoadedRecording, f: TimingFit | null, sp
 
 export function calibrateParams(params: ParamInfo[], f: TimingFit | null): ParamInfo[] {
   if (!f) return params;
-  return params.map((p) => (p.id === "timing" && p.unit === "raw" ? { ...p, unit: DEG } : p));
+  return params.map((p) => (p.id === "timing" && p.unit === "raw" ? { ...p, unit: DEG, assumed: f.assumed } : p));
 }
 
 export function calibrateLive(

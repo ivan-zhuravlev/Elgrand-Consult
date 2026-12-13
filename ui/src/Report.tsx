@@ -9,7 +9,7 @@ import { Chart, type Lane } from "./Chart";
 import { clock, formatValue, localizeMarks } from "./format";
 import { speedFactor, useSpeedCal } from "./speedCal";
 import { formulaRecording, useAdvanced } from "./advancedSettings";
-import { activeFit, calibrateRecording, formulaText, useTimingCal } from "./timingCal";
+import { calibrateRecording, fitFor, formulaText, useTimingCal } from "./timingCal";
 import { paramName, type Dict, type Lang } from "./i18n";
 
 interface Props {
@@ -42,12 +42,13 @@ function checkSummary(t: Dict, c: CheckRecord): string {
 }
 
 export function Report({ t, lang, conn, codes, onError }: Props) {
-  const timingFit = activeFit(useTimingCal());
+  const timingCal = useTimingCal();
   const speedK = speedFactor(useSpeedCal());
   const adv = useAdvanced();
   const [recordings, setRecordings] = useState<RecordingInfo[]>([]);
   const [file, setFile] = useState("");
   const [recRaw, setRec] = useState<LoadedRecording | null>(null);
+  const timingFit = fitFor(timingCal, recRaw?.engine);
   const rec = useMemo(() => (recRaw ? localizeMarks(formulaRecording(calibrateRecording(recRaw, timingFit, speedK), adv.formulas), t.systemMarks) : null), [recRaw, timingFit, speedK, adv.formulas, t]);
   const [lanes, setLanes] = useState<string[]>(DEFAULT_LANES);
   const [checks, setChecks] = useState<CheckRecord[]>([]);
@@ -256,7 +257,7 @@ export function Report({ t, lang, conn, codes, onError }: Props) {
             )}
             {timingFit && recRaw?.series.some((s) => s.id === "timing" && s.unit === "raw") && (
               <p className="fine">
-                {t.timingByFormula} {formulaText(timingFit)} ({t.timingPoints(timingFit.points.length)})
+                {timingFit.assumed ? t.timingAssumed : `${t.timingByFormula} ${formulaText(timingFit)} (${t.timingPoints(timingFit.points.length)})`}
               </p>
             )}
             <Analysis t={t} rec={rec} manual={meta.segments ?? []} />

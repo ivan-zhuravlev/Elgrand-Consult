@@ -3126,3 +3126,9 @@ label.tyre input {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.tile-note {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
