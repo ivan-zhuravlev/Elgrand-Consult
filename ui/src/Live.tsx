@@ -13,6 +13,7 @@ export interface Series {
 }
 
 interface Props {
+  children?: React.ReactNode;
   t: Dict;
   params: ParamInfo[];
   missing: string[];
@@ -524,6 +525,7 @@ export function Live(props: Props) {
   return (
     <div className="live">
       <LiveBar {...props} started={started} legend />
+      {props.children}
       {!started && !live && <p className="empty big">{t.waiting}</p>}
 
       {started && latest.coolant !== undefined && latest.coolant < 80 && (

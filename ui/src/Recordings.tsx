@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { asUiError, backend, inTauri, type LoadedRecording, type RecordingInfo, type RecordingMeta, type UiError } from "./api";
+import { SwitchPanel } from "./SwitchPanel";
 import { Analysis } from "./AnalysisPanel";
 import { Chart, type Lane } from "./Chart";
 import { DUTY, withDuty } from "./derived";
@@ -8,11 +9,11 @@ import { clock, formatValue, localizeMarks } from "./format";
 import { speedFactor, useSpeedCal } from "./speedCal";
 import { formulaRecording, useAdvanced } from "./advancedSettings";
 import { calibrateRecording, fitFor, formulaText, useTimingCal } from "./timingCal";
-import { paramName, type Dict } from "./i18n";
+import { paramName, type Dict, type Lang } from "./i18n";
 
 interface Props {
   t: Dict;
-  lang: string;
+  lang: Lang;
   selected: string | null;
   onSelect(file: string | null): void;
   onPlayInSimulator(file: string): void;
@@ -483,6 +484,13 @@ export function Recordings({ t, lang, selected, onSelect, onPlayInSimulator, onE
               )}
             </div>
 
+            {recRaw?.engine === "VG33E" && (
+              <SwitchPanel key={recRaw.file} lang={lang} rec={recRaw} jump={(signal, change) => {
+                const ids = [signal.id, signal.related].filter(id => available.some(s => s.id === id));
+                setChosen(prev => [...new Set([...ids, ...prev])]);
+                setView([Math.max(0, change.from - 2000), Math.min(rec.durationMs, change.to + 2000)]);
+              }} />
+            )}
             <Chart
               lanes={lanes}
               durationMs={Math.max(rec.durationMs, cmp ? cmp.durationMs + offsetMs : 0)}

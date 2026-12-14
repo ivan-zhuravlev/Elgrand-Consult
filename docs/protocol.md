@@ -115,7 +115,7 @@ yet. The ECU can answer `FE` for registers it does not have.
 | 11 | Intake air temperature | x − 50 °C | — |
 | 13 | Switch bits 1 | bits | bit 0 follows a closed throttle: **confirmed**; bit 2 park/neutral: plausible |
 | 14,15 | Injection time, bank 1 | (MSB·256+LSB) / 100 ms | 3.84 ms idle |
-| 16 | Ignition timing | 110 − x ° BTDC | raw 53–59 at idle → 51–57°: **not plausible**. Shown raw until a timing-light check ([MAN]: base 15 ± 1° at 700 rpm). |
+| 16 | Ignition timing | 110 − x ° BTDC | raw 53–59 at idle → 51–57°: **not plausible**. Stored raw, displayed as 70 − x pending a timing-light check ([MAN]: base 15 ± 1° at 700 rpm). |
 | 17 | Idle air valve (AAC) | x / 2 % | 16.5 % idle |
 | 1A | Air/fuel alpha, bank 1 | x % | moves around 100 |
 | 1B | Air/fuel alpha, bank 2 | x % | fixed at 100 |
@@ -134,7 +134,46 @@ read after clearing the codes (`C1`) gave `55` in all ten, and they stayed `55` 
 codes), not sensors — **unconfirmed**.
 
 Bit names inside `13`, `1E`, `1F`, `21` beyond the ones above are **unconfirmed** for the E50 and
-are shown as "bit n".
+are shown as "bit n" in the original tiles. See §6a for the separate candidate panel.
+
+## 6a. VG33E switch history (display only)
+
+Read existing raw bytes in Live and Recordings. Bit 0 is the least significant bit.
+The panel displays the last sampled bit, its byte and time. A change happened somewhere
+between two samples. It may include multiple physical operations. A jump on a recording
+brings the register and the comparison channel to the top of the chart. The ten-second
+gap limit is a display heuristic for the slow polling group (§7). Restart markers and
+longer gaps break comparison. An unchanged bit cannot prove a device remained inactive.
+
+| Register.bit | Interpretation to check | Related E50 circuit [MAN] | Compare with |
+|---|---|---|---|
+| 13.0 | Throttle closed, observed | TPS, p. 142 | TPS trace during a pedal sweep |
+| 13.1 | START input? | 43, p. 143 | Marked start and first rpm rise |
+| 13.2 | Park or neutral? | — | Known selector positions in a marked session |
+| 13.3 | Steering pressure switch? | 34, p. 142 | Steering load marks and AAC |
+| 13.4 | A/C request? | 46, p. 142 | A/C button marks |
+| 1E.7 | A/C relay command? | 9, p. 141 | Request and independently observed compressor operation |
+| 1E.6 | Fuel pump relay command? | 18, p. 141 | Key-on and idle logs |
+| 1F.0 | EGR cut solenoid command? | 102, p. 144 | Independent reference scanner data |
+| 21.7 / 21.6 | Lean flags for channels 1 / 2? | — | 09 / 0A respectively in repeated warm recordings |
+
+[PLMS v2, digital table](https://vacated.net/carstuff/Generic_Nissan_ECU_Sensor_or_Data_register_table_Ver_2.pdf#page=2)
+gives the bit offsets. [ECR33 observations, Japanese](https://gproducts.net/2011/03/nissan-consult-diagnostic-connector-r33.html?lang=ja)
+support the START, neutral, steering, A/C, relay and EGR candidates. The R33 table leaves
+13.0 blank, so the E50 pedal sweep matters. [Nissan DataScan](https://nisscan.com/NDSI/download/Nissan_Datascan_User_Manual_1.0.pdf)
+and its [Russian translation](https://studfile.net/preview/4646524/) group signals by register.
+The translation is not independent evidence. The [2000 Frontier VG33E manual](https://boredmder.com/FSMs/Nissan/Frontier/2000.0/VG33E/EC.pdf#page=119)
+documents monitoring these inputs, but does not establish E50 bit positions. The
+[A32 Maxima VQ30DE study](https://pccar.ru/attachment.php?attachmentid=19893&d=1294851871)
+reports several departures from the generic map. No engine-specific scaling was imported.
+
+[E50] key-on has four 13.0 changes. In the idle file 21.7 changes 86 times, 21.6 remains
+set, 1E.6 is set and 1F.0 stays set. These are sample counts, not a diagnosis of a lean
+mixture, relay contacts or valve movement. Keep all candidates marked until verified
+independently. The engine protocol, recording format and polling lists are unchanged.
+
+Run `node --experimental-strip-types --test scripts/test-switches.mjs` on Node 22.14+
+to reproduce the two fixture checks, bit isolation, gap handling and long series test.
 
 ## 7. Streaming plan
 

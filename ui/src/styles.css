@@ -3132,3 +3132,46 @@ label.tyre input {
   font-size: 11px;
   color: var(--muted);
 }
+
+/* VG33E switch history, using unmodified Consult bytes. */
+.switch-panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  margin: 12px 0;
+  padding: 0 14px;
+}
+.switch-panel summary {
+  cursor: pointer;
+  padding: 11px 0;
+  font-weight: 650;
+  color: var(--navy);
+}
+.switch-panel summary span {
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.switch-panel .fine { margin: 0 0 10px; }
+.switch-scroll { overflow-x: auto; margin-bottom: 12px; }
+.switch-panel table { font-size: 12px; font-variant-numeric: tabular-nums; }
+.switch-panel th { text-align: left; background: var(--paper-2); color: var(--muted); }
+.switch-panel th, .switch-panel td { padding: 6px; white-space: nowrap; }
+.switch-panel code { color: var(--muted); font-size: 11px; }
+.switch-panel td:nth-child(4) b {
+  display: inline-block;
+  text-align: center;
+  min-width: 20px;
+  margin-right: 4px;
+  background: var(--paper-2);
+}
+.switch-panel td:nth-child(4) .switch-one { background: var(--navy); color: var(--card); }
+.switch-maybe { color: var(--red); }
+.switch-nav { display: flex; align-items: center; gap: 6px; }
+.switch-nav button:not(.link) {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--navy);
+  font-size: 16px;
+  line-height: 1.2;
+}

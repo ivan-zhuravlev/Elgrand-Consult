@@ -16,6 +16,7 @@ import { Codes } from "./Codes";
 import { Connect } from "./Connect";
 import { formatValue, hex } from "./format";
 import { dicts, initialLang, LANGS, paramName, saveLang, type Lang } from "./i18n";
+import { SwitchPanel } from "./SwitchPanel";
 import { Live, type Series } from "./Live";
 import { Checks } from "./Checks";
 import { Recordings } from "./Recordings";
@@ -94,13 +95,23 @@ export function App() {
   // The backend's stream clock restarts when live data resumes after reading or clearing codes;
   // this offset keeps the charts' time running on.
   const clockOffset = useRef(0);
+  // Preserve gaps even though the display clock compresses a stream restart.
+  const breaks = useRef<number[]>([]);
+  const interrupted = useRef(false);
 
   useEffect(() => {
     const subs = [
       backend.onProgress(setProgress),
       backend.onSample((s) => {
-        if (s.atMs + clockOffset.current < now.current) clockOffset.current = now.current - s.atMs + 100;
+        if (s.atMs + clockOffset.current < now.current) {
+          clockOffset.current = now.current - s.atMs + 100;
+          interrupted.current = true;
+        }
         const at = s.atMs + clockOffset.current;
+        if (interrupted.current) {
+          breaks.current = [...breaks.current.filter(t => t >= at - HISTORY_MS), at];
+          interrupted.current = false;
+        }
         now.current = at;
         dropped.current = s.dropped;
         frameTimes.current.push(performance.now());
@@ -127,6 +138,7 @@ export function App() {
         }
       }),
       backend.onLink((e) => {
+        if (e.state === "lost") interrupted.current = true;
         setLink(e);
         if (e.state !== "lost") window.setTimeout(() => setLink((cur) => (cur === e ? null : cur)), 8000);
       }),
@@ -176,6 +188,8 @@ export function App() {
     marks.current = [];
     now.current = 0;
     clockOffset.current = 0;
+    breaks.current = [];
+    interrupted.current = false;
     dropped.current = 0;
     frameTimes.current = [];
   };
@@ -506,7 +520,11 @@ export function App() {
                 onStart={() => void startLive()}
                 onStop={stopLive}
                 onDrive={() => setDrive(true)}
-              />
+              >
+                {conn.engine === "VG33E" && history.current.size > 0 && (
+                  <SwitchPanel lang={lang} history={history.current} now={now.current} breaks={breaks.current} />
+                )}
+              </Live>
             ) : tab === "trends" ? (
               <Trends
                 t={t}

@@ -68,6 +68,9 @@ function within(s: Series | undefined, t0: number, t1: number): number[] {
   return out;
 }
 
+// A long drive can exceed the JS argument limit when spreading samples into Math.max/min.
+const minimum = (v: number[]) => v.reduce((a, b) => Math.min(a, b), Infinity);
+const maximum = (v: number[]) => v.reduce((a, b) => Math.max(a, b), -Infinity);
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 
 function stateAt(rec: Record<string, Series | undefined>, t: number): SegState | null {
@@ -131,7 +134,7 @@ export function analyze(recording: LoadedRecording, manual: ManualSegment[] = []
         const v = within(by[id], seg.t0, seg.t1);
         if (v.length === 0) continue;
         const rate = o2Swings(v) / tenths;
-        const lo = Math.min(...v), hi = Math.max(...v);
+        const lo = minimum(v), hi = maximum(v);
         // Manual: swings 0–0.3 ↔ 0.5–1 V (p. 142); at 2000 rpm at least 5 per 10 s (p. 139).
         const ok = lo <= 0.3 && hi >= 0.5 && (seg.state !== "rpm2000" || rate >= 5);
         findings.push({
@@ -147,7 +150,7 @@ export function analyze(recording: LoadedRecording, manual: ManualSegment[] = []
       const maf = within(by.maf_b1, seg.t0, seg.t1);
       if (maf.length) findings.push({ level: "info", key: "mafKeyOn", args: [mean(maf).toFixed(2)], page: 142, at });
       const tps = within(by.tps, seg.t0, seg.t1);
-      if (tps.length) findings.push({ level: "info", key: "tpsKeyOn", args: [Math.min(...tps).toFixed(2), Math.max(...tps).toFixed(2)], page: 142, at });
+      if (tps.length) findings.push({ level: "info", key: "tpsKeyOn", args: [minimum(tps).toFixed(2), maximum(tps).toFixed(2)], page: 142, at });
     }
     if (seg.manual) for (let i = before; i < findings.length; i++) findings[i].manual = true;
   }
@@ -156,7 +159,7 @@ export function analyze(recording: LoadedRecording, manual: ManualSegment[] = []
   let warmup: Warmup | null = null;
   const c = by.coolant;
   if (c && c.t.length > 1) {
-    const start = c.v[0], end = c.v[c.v.length - 1], max = Math.max(...c.v);
+    const start = c.v[0], end = c.v[c.v.length - 1], max = maximum(c.v);
     const idx = c.v.findIndex((v) => v >= THERMOSTAT_OPEN);
     const toOpen = idx >= 0 ? c.t[idx] - c.t[0] : null;
     let plateau: number | null = null;
@@ -164,7 +167,7 @@ export function analyze(recording: LoadedRecording, manual: ManualSegment[] = []
     const running = within(rpm, last - PLATEAU_MS, last).every((r) => r > 400);
     if (toOpen === null && last - c.t[0] >= PLATEAU_MS && running && max < 80) {
       const recent = within(c, last - PLATEAU_MS, last);
-      if (Math.max(...recent) - Math.min(...recent) < 1) plateau = mean(recent);
+      if (maximum(recent) - minimum(recent) < 1) plateau = mean(recent);
     }
     warmup = { start, end, max, toOpen, plateau };
     if (toOpen !== null) findings.push({ level: "ok", key: "warmReached", args: [Math.round(toOpen / 60_000 * 10) / 10], page: 111 });
